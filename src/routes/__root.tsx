@@ -1,23 +1,8 @@
-import { useEffect } from "react";
-import {
-  Outlet,
-  Link,
-  createRootRoute,
-  HeadContent,
-  Scripts,
-  useRouterState,
-} from "@tanstack/react-router";
+import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
 
 const GA_MEASUREMENT_ID = "G-R4J09EGRQN";
-
-declare global {
-  interface Window {
-    dataLayer: unknown[];
-    gtag?: (...args: unknown[]) => void;
-  }
-}
 
 function NotFoundComponent() {
   return (
@@ -81,9 +66,8 @@ function RootShell({ children }: { children: React.ReactNode }) {
             __html: `
               window.dataLayer = window.dataLayer || [];
               function gtag(){dataLayer.push(arguments);}
-              window.gtag = gtag;
               gtag('js', new Date());
-              gtag('config', '${GA_MEASUREMENT_ID}', { send_page_view: false });
+              gtag('config', '${GA_MEASUREMENT_ID}');
             `,
           }}
         />
@@ -97,24 +81,5 @@ function RootShell({ children }: { children: React.ReactNode }) {
 }
 
 function RootComponent() {
-  const { pathname, search } = useRouterState({
-    select: (state) => ({
-      pathname: state.location.pathname,
-      search: state.location.search,
-    }),
-  });
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.gtag !== "function") {
-      return;
-    }
-
-    window.gtag("event", "page_view", {
-      page_title: document.title,
-      page_path: `${pathname}${search}`,
-      page_location: window.location.href,
-    });
-  }, [pathname, search]);
-
   return <Outlet />;
 }
