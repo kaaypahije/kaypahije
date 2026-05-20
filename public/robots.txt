@@ -4,4 +4,4 @@ Disallow: /admin
 Disallow: /admin/
 
 Sitemap: https://www.paranjapetours.com/sitemap.xml
-
+Sitemap: https://www.paranjapetours.com/sitemap_index.xml
