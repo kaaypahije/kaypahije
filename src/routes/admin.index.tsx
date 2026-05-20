@@ -1323,10 +1323,10 @@ function AdminDashboard() {
                       value={heroDraft.desktopImage}
                       onChange={(value) => setHeroDraft((prev) => ({ ...prev, desktopImage: value }))}
                       uploadLabel="Choose desktop banner image"
-                      urlPlaceholder="https://example.com/hero-desktop.jpg"
                       helper="Recommended: 1920x1080 (minimum 1280x720). JPG, PNG, WEBP only. Uploaded files are auto-optimized."
                       uploadOptions={HERO_DESKTOP_UPLOAD_OPTIONS}
                       accept="image/jpeg,image/png,image/webp"
+                      enableUrlInput={false}
                     />
 
                     <SingleImagePicker
@@ -1334,10 +1334,10 @@ function AdminDashboard() {
                       value={heroDraft.mobileImage}
                       onChange={(value) => setHeroDraft((prev) => ({ ...prev, mobileImage: value }))}
                       uploadLabel="Choose mobile banner image"
-                      urlPlaceholder="https://example.com/hero-mobile.jpg"
                       helper="Recommended: 1080x1350 (minimum 720x900). Leave blank to use desktop image on mobile."
                       uploadOptions={HERO_MOBILE_UPLOAD_OPTIONS}
                       accept="image/jpeg,image/png,image/webp"
+                      enableUrlInput={false}
                     />
                   </div>
 
@@ -2802,19 +2802,21 @@ function SingleImagePicker({
   value,
   onChange,
   uploadLabel,
-  urlPlaceholder,
+  urlPlaceholder = "",
   helper,
   uploadOptions,
   accept,
+  enableUrlInput = true,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   uploadLabel: string;
-  urlPlaceholder: string;
+  urlPlaceholder?: string;
   helper?: string;
   uploadOptions?: ImageUploadOptions;
   accept?: string;
+  enableUrlInput?: boolean;
 }) {
   const [mode, setMode] = useState<ImageInputMode>("upload");
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -2823,6 +2825,11 @@ function SingleImagePicker({
 
   useEffect(() => {
     setUploadError(null);
+
+    if (!enableUrlInput) {
+      setMode("upload");
+      return;
+    }
 
     if (value.trim().startsWith("data:")) {
       setMode("upload");
@@ -2905,7 +2912,8 @@ function SingleImagePicker({
               <ImagePlus size={14} />
               Upload image
             </button>
-            <button
+            {enableUrlInput && (
+              <button
                 type="button"
                 onClick={() => setMode("url")}
                 className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${
@@ -2914,12 +2922,13 @@ function SingleImagePicker({
                     : "border-white/10 bg-white/[0.04] text-white/75"
                 }`}
               >
-              <PencilLine size={14} />
-              Use image URL
-            </button>
+                <PencilLine size={14} />
+                Use image URL
+              </button>
+            )}
           </div>
 
-          {mode === "upload" ? (
+          {mode === "upload" || !enableUrlInput ? (
             <div>
               <label className="mb-2 block text-xs uppercase tracking-[0.2em] text-white/40">
                 {uploadLabel}
