@@ -34,6 +34,7 @@ type TourFaq = { q: string; a: string };
 type FetchContentOptions = {
   includeDraftTours?: boolean;
   includeUnpublishedGallery?: boolean;
+  includePastTours?: boolean;
 };
 
 function normalizeTourStatus(value: unknown): "draft" | "published" {
@@ -75,6 +76,64 @@ function toIsoDateString(value: unknown): string | undefined {
   const month = String(parsedDate.getMonth() + 1).padStart(2, "0");
   const day = String(parsedDate.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+function toTodayIsoDateString() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function compareToursByUpcomingDate(a: ManagedTour, b: ManagedTour) {
+  const aDate = a.tourDate?.trim() ?? "";
+  const bDate = b.tourDate?.trim() ?? "";
+
+  if (aDate && bDate) {
+    if (aDate !== bDate) {
+      return aDate.localeCompare(bDate);
+    }
+    return a.title.localeCompare(b.title);
+  }
+
+  if (aDate) {
+    return -1;
+  }
+
+  if (bDate) {
+    return 1;
+  }
+
+  return a.title.localeCompare(b.title);
+}
+
+function arrangeToursByDate(
+  tours: ManagedTour[],
+  options: { includePastTours: boolean },
+) {
+  const today = toTodayIsoDateString();
+  const upcomingOrUndated: ManagedTour[] = [];
+  const pastTours: ManagedTour[] = [];
+
+  for (const tour of tours) {
+    const dateValue = tour.tourDate?.trim();
+    if (dateValue && dateValue < today) {
+      pastTours.push(tour);
+      continue;
+    }
+
+    upcomingOrUndated.push(tour);
+  }
+
+  upcomingOrUndated.sort(compareToursByUpcomingDate);
+
+  if (!options.includePastTours) {
+    return upcomingOrUndated;
+  }
+
+  pastTours.sort(compareToursByUpcomingDate);
+  return [...upcomingOrUndated, ...pastTours];
 }
 
 export type LegacyContentType = "tour" | "blog" | "testimonial" | "shop";
@@ -384,6 +443,7 @@ export async function fetchPublicSiteContent(
 ): Promise<PublicSiteContent> {
   const includeDraftTours = Boolean(options.includeDraftTours);
   const includeUnpublishedGallery = Boolean(options.includeUnpublishedGallery);
+  const includePastTours = Boolean(options.includePastTours ?? includeDraftTours);
 
   try {
     const pool = await getPool();
@@ -471,8 +531,11 @@ export async function fetchPublicSiteContent(
         }
       : staticHeroSection;
 
+    const visibleTours = includeDraftTours ? mergedTours : mergedTours.filter(isPublishedTour);
+    const arrangedTours = arrangeToursByDate(visibleTours, { includePastTours });
+
     return {
-      tours: includeDraftTours ? mergedTours : mergedTours.filter(isPublishedTour),
+      tours: arrangedTours,
       blogPosts: mergeBySlug(databaseBlogs, visibleStaticBlogs),
       testimonials: [...databaseTestimonials, ...visibleStaticTestimonials],
       teamMembers: mergeBySlug(databaseTeamMembers, staticTeamMembers),
@@ -504,10 +567,13 @@ export async function fetchPublicSiteContent(
       legacyKey: getLegacyShopKey(item),
     }));
 
+    const visibleTours = includeDraftTours
+      ? staticToursWithSource
+      : staticToursWithSource.filter(isPublishedTour);
+    const arrangedTours = arrangeToursByDate(visibleTours, { includePastTours });
+
     return {
-      tours: includeDraftTours
-        ? staticToursWithSource
-        : staticToursWithSource.filter(isPublishedTour),
+      tours: arrangedTours,
       blogPosts: staticBlogsWithSource,
       testimonials: staticTestimonialsWithLegacy,
       teamMembers: staticTeamMembers,
