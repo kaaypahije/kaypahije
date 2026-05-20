@@ -23,7 +23,7 @@ export const Route = createFileRoute("/tours/$slug")({
     };
   },
   headers: () => ({
-    "Cache-Control": "no-cache, no-store, must-revalidate",
+    "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
   }),
   head: ({ loaderData }) => ({
     meta: loaderData
