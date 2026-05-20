@@ -226,8 +226,6 @@ const DEFAULT_IMAGE_UPLOAD_OPTIONS: ImageUploadOptions = {
 const HERO_DESKTOP_UPLOAD_OPTIONS: ImageUploadOptions = {
   maxWidth: 1920,
   maxHeight: 1080,
-  minWidth: 1280,
-  minHeight: 720,
   quality: 0.78,
   maxFileSizeBytes: 8 * 1024 * 1024,
   allowedMimeTypes: HERO_ACCEPTED_FILE_TYPES,
@@ -237,8 +235,6 @@ const HERO_DESKTOP_UPLOAD_OPTIONS: ImageUploadOptions = {
 const HERO_MOBILE_UPLOAD_OPTIONS: ImageUploadOptions = {
   maxWidth: 1080,
   maxHeight: 1350,
-  minWidth: 720,
-  minHeight: 900,
   quality: 0.78,
   maxFileSizeBytes: 8 * 1024 * 1024,
   allowedMimeTypes: HERO_ACCEPTED_FILE_TYPES,
@@ -2822,6 +2818,7 @@ function SingleImagePicker({
 }) {
   const [mode, setMode] = useState<ImageInputMode>("upload");
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [selectedFileName, setSelectedFileName] = useState("");
   const hasImage = value.trim().length > 0;
 
   useEffect(() => {
@@ -2842,18 +2839,19 @@ function SingleImagePicker({
 
   async function handleImageUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    event.target.value = "";
 
     if (!file) {
       return;
     }
 
     setUploadError(null);
+    setSelectedFileName(file.name);
 
     try {
       onChange(await readFileAsDataUrl(file, uploadOptions));
       setMode("upload");
     } catch (error) {
+      setSelectedFileName("");
       setUploadError(formatError(error));
     }
   }
@@ -2929,9 +2927,17 @@ function SingleImagePicker({
               <input
                 type="file"
                 accept={accept ?? "image/*"}
+                onClick={(event) => {
+                  event.currentTarget.value = "";
+                }}
                 onChange={(event) => void handleImageUpload(event)}
                 className="block w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white file:mr-4 file:rounded-full file:border-0 file:bg-[linear-gradient(135deg,#ff7a18_0%,#ff3d71_100%)] file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white"
               />
+              {selectedFileName && !uploadError && (
+                <p className="mt-2 text-xs text-emerald-300">
+                  Selected: {selectedFileName}. Click &quot;Save hero section&quot; to publish.
+                </p>
+              )}
               {uploadError && <p className="mt-2 text-xs text-red-300">{uploadError}</p>}
             </div>
           ) : (
