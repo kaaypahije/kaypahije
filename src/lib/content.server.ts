@@ -718,7 +718,11 @@ function getWeb3FormsAccessKey() {
 }
 
 function getAppsScriptWebAppUrl() {
-  return (process.env.APPS_SCRIPT_WEB_APP_URL ?? process.env.VITE_APPS_SCRIPT_WEB_APP_URL ?? "").trim();
+  return (
+    process.env.APPS_SCRIPT_WEB_APP_URL ??
+    process.env.VITE_APPS_SCRIPT_WEB_APP_URL ??
+    "https://script.google.com/macros/s/AKfycbzGA_vIZa_MiRZb4v56kDJ2nyjyMI_OUXZKKia1UyZTKB_UsKMIVlzr2zQNtq0-n8gw/exec"
+  ).trim();
 }
 
 function getAppsScriptSecret() {
@@ -726,7 +730,11 @@ function getAppsScriptSecret() {
 }
 
 function getGoogleSheetId() {
-  return (process.env.GOOGLE_SHEET_ID ?? process.env.VITE_GOOGLE_SHEET_ID ?? "").trim();
+  return (
+    process.env.GOOGLE_SHEET_ID ??
+    process.env.VITE_GOOGLE_SHEET_ID ??
+    "1UQmqcRhz1lhvrl3KJ1eXR3z58Sbeo6mgiI3b4WgUkoE"
+  ).trim();
 }
 
 function getGoogleSheetName() {
