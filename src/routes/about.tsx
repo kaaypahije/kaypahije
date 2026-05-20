@@ -12,9 +12,13 @@ export const Route = createFileRoute("/about")({
     meta: [
       { title: "About Us - Paranjape Tours" },
       { name: "description", content: "A heritage storytelling travel brand designing meaningful journeys." },
+      { name: "robots", content: "index,follow" },
       { property: "og:title", content: "About Paranjape Tours" },
       { property: "og:description", content: "Our story, mission and tour philosophy." },
+      { property: "og:url", content: "https://www.paranjapetours.com/about" },
+      { property: "og:type", content: "website" },
     ],
+    links: [{ rel: "canonical", href: "https://www.paranjapetours.com/about" }],
   }),
   component: About,
 });
