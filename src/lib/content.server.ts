@@ -1467,12 +1467,10 @@ export async function submitPublicContactEnquiry(input: ContactEnquiryInput) {
         : "We couldn't save your enquiry to Google Sheets."
       : "";
 
-  if (!savedToDatabase && !sentToEmail && !sentToGoogleSheet) {
+  if (!sentToGoogleSheet) {
     throw new Error(
       googleSheetError ||
-        emailError ||
-        databaseError ||
-        "We couldn't submit your enquiry right now.",
+        "We couldn't save your enquiry to Google Sheets right now. Please try again.",
     );
   }
 
