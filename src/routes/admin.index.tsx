@@ -4,7 +4,7 @@ import {
   BookOpen,
   Database,
   FolderTree,
-  Image,
+  Image as ImageIcon,
   ImagePlus,
   LogOut,
   MessageSquareQuote,
@@ -788,7 +788,7 @@ function AdminDashboard() {
     {
       id: "hero",
       label: "Hero Section",
-      icon: Image,
+      icon: ImageIcon,
       count: "1",
       note: heroSection.source === "database" ? "Homepage hero managed in admin" : "Using fallback hero settings",
     },
