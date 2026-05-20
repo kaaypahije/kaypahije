@@ -717,6 +717,24 @@ function getWeb3FormsAccessKey() {
   return (process.env.WEB3FORMS_ACCESS_KEY ?? process.env.VITE_WEB3FORMS_ACCESS_KEY ?? "").trim();
 }
 
+function getAppsScriptWebAppUrl() {
+  return (process.env.APPS_SCRIPT_WEB_APP_URL ?? process.env.VITE_APPS_SCRIPT_WEB_APP_URL ?? "").trim();
+}
+
+function getAppsScriptSecret() {
+  return (process.env.APPS_SCRIPT_SECRET ?? "").trim();
+}
+
+function getGoogleSheetId() {
+  return (process.env.GOOGLE_SHEET_ID ?? process.env.VITE_GOOGLE_SHEET_ID ?? "").trim();
+}
+
+function getGoogleSheetName() {
+  return (
+    (process.env.GOOGLE_SHEET_NAME ?? process.env.VITE_GOOGLE_SHEET_NAME ?? "").trim() || "Enquiries"
+  );
+}
+
 function buildContactEnquiryEmailPayload(normalized: NormalizedContactEnquiryInput) {
   return {
     access_key: getWeb3FormsAccessKey(),
@@ -733,6 +751,24 @@ function buildContactEnquiryEmailPayload(normalized: NormalizedContactEnquiryInp
     schedule_details: normalized.scheduleDetails,
     group_details: normalized.groupDetails,
     location_details: normalized.locationDetails,
+    message: normalized.message,
+  };
+}
+
+function buildContactEnquirySheetPayload(normalized: NormalizedContactEnquiryInput) {
+  return {
+    sheetId: getGoogleSheetId(),
+    sheetName: getGoogleSheetName(),
+    submittedAt: new Date().toISOString(),
+    fullName: normalized.fullName,
+    email: normalized.email,
+    phone: normalized.phone || "Not provided",
+    category: normalized.category.label,
+    preferredContactMethod: normalized.preferredContactMethod.label,
+    subject: normalized.subject,
+    preferredDate: normalized.scheduleDetails,
+    groupSize: normalized.groupDetails,
+    location: normalized.locationDetails,
     message: normalized.message,
   };
 }
@@ -759,6 +795,57 @@ async function sendContactEnquiryEmail(normalized: NormalizedContactEnquiryInput
     "We couldn't send your enquiry email right now.";
 
   if (!response.ok || result?.success === false) {
+    throw new Error(message);
+  }
+
+  return result;
+}
+
+async function sendContactEnquiryToAppsScript(normalized: NormalizedContactEnquiryInput) {
+  const webAppUrl = getAppsScriptWebAppUrl();
+  if (!webAppUrl) {
+    return { skipped: true };
+  }
+
+  const requestUrl = new URL(webAppUrl);
+  const secret = getAppsScriptSecret();
+  if (secret) {
+    requestUrl.searchParams.set("key", secret);
+  }
+
+  const response = await fetch(requestUrl.toString(), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    redirect: "follow",
+    body: JSON.stringify(buildContactEnquirySheetPayload(normalized)),
+  });
+
+  const responseType = response.headers.get("content-type") || "";
+  const responseText = await response.text();
+  let result: { success?: boolean; message?: string; error?: string } | null = null;
+  if (responseText) {
+    try {
+      result = JSON.parse(responseText) as { success?: boolean; message?: string; error?: string };
+    } catch {
+      result = null;
+    }
+  }
+
+  if (!responseType.toLowerCase().includes("application/json")) {
+    throw new Error(
+      "Google Apps Script returned a non-JSON response. Please deploy Web App access as 'Anyone' and confirm the /exec URL.",
+    );
+  }
+
+  const message =
+    result?.message ??
+    result?.error ??
+    "We couldn't save your enquiry to Google Sheets right now.";
+
+  if (!response.ok || result?.success !== true) {
     throw new Error(message);
   }
 
@@ -1348,37 +1435,55 @@ export async function createContactEnquiry(input: ContactEnquiryInput) {
 
 export async function submitPublicContactEnquiry(input: ContactEnquiryInput) {
   const normalized = normalizeContactEnquiryInput(input);
-  const [databaseResult, emailResult] = await Promise.allSettled([
+  const [databaseResult, emailResult, appsScriptResult] = await Promise.allSettled([
     createContactEnquiryRecord(normalized),
     sendContactEnquiryEmail(normalized),
+    sendContactEnquiryToAppsScript(normalized),
   ]);
 
   const savedToDatabase = databaseResult.status === "fulfilled";
   const sentToEmail =
     emailResult.status === "fulfilled" &&
     !(typeof emailResult.value === "object" && emailResult.value?.skipped);
+  const sentToGoogleSheet =
+    appsScriptResult.status === "fulfilled" &&
+    !(typeof appsScriptResult.value === "object" && appsScriptResult.value?.skipped);
+  const databaseError =
+    databaseResult.status === "rejected"
+      ? databaseResult.reason instanceof Error
+        ? databaseResult.reason.message
+        : "We couldn't save your enquiry."
+      : "";
+  const emailError =
+    emailResult.status === "rejected"
+      ? emailResult.reason instanceof Error
+        ? emailResult.reason.message
+        : "We couldn't send your enquiry email."
+      : "";
+  const googleSheetError =
+    appsScriptResult.status === "rejected"
+      ? appsScriptResult.reason instanceof Error
+        ? appsScriptResult.reason.message
+        : "We couldn't save your enquiry to Google Sheets."
+      : "";
 
-  if (!savedToDatabase && !sentToEmail) {
-    const databaseMessage =
-      databaseResult.status === "rejected"
-        ? databaseResult.reason instanceof Error
-          ? databaseResult.reason.message
-          : "We couldn't save your enquiry."
-        : "";
-    const emailMessage =
-      emailResult.status === "rejected"
-        ? emailResult.reason instanceof Error
-          ? emailResult.reason.message
-          : "We couldn't send your enquiry email."
-        : "";
-
-    throw new Error(emailMessage || databaseMessage || "We couldn't submit your enquiry right now.");
+  if (!savedToDatabase && !sentToEmail && !sentToGoogleSheet) {
+    throw new Error(
+      googleSheetError ||
+        emailError ||
+        databaseError ||
+        "We couldn't submit your enquiry right now.",
+    );
   }
 
   return {
     success: true,
     savedToDatabase,
     sentToEmail,
+    sentToGoogleSheet,
+    databaseError,
+    emailError,
+    googleSheetError,
     enquiryId: databaseResult.status === "fulfilled" ? Number(databaseResult.value?.enquiryId ?? 0) : 0,
   };
 }
