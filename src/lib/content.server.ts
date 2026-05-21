@@ -588,6 +588,30 @@ export async function fetchPublicSiteContent(
   }
 }
 
+export async function fetchPublicTeamMembers(): Promise<{
+  teamMembers: TeamMember[];
+  databaseAvailable: boolean;
+}> {
+  try {
+    const pool = await getPool();
+    const [teamMemberRows] = await pool.query<any[]>(
+      "SELECT * FROM about_team_members ORDER BY updated_at DESC, id DESC",
+    );
+    const databaseTeamMembers = teamMemberRows.map(mapTeamMemberRow);
+
+    return {
+      teamMembers: mergeBySlug(databaseTeamMembers, staticTeamMembers),
+      databaseAvailable: true,
+    };
+  } catch (error) {
+    console.error("Unable to load MySQL team members, falling back to static content.", error);
+    return {
+      teamMembers: staticTeamMembers,
+      databaseAvailable: false,
+    };
+  }
+}
+
 export async function fetchAdminDashboardData(): Promise<AdminDashboardData> {
   const admin = await requireAdmin({ redirectTo: "/admin/login" });
   const content = await fetchPublicSiteContent({

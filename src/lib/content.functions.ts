@@ -12,6 +12,7 @@ import {
   deleteTestimonialById,
   deleteTourById,
   fetchAdminDashboardData,
+  fetchPublicTeamMembers,
   fetchPublicSiteContent,
   type LegacyContentType,
   type SaveBlogPostInput,
@@ -37,6 +38,12 @@ export const getPublicSiteContent = createServerFn({ method: "GET" }).handler(as
   getRequestUrl();
   setResponseHeader("Cache-Control", "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400");
   return fetchPublicSiteContent();
+});
+
+export const getPublicTeamMembers = createServerFn({ method: "GET" }).handler(async () => {
+  getRequestUrl();
+  setResponseHeader("Cache-Control", "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400");
+  return fetchPublicTeamMembers();
 });
 
 export const getAdminDashboardContent = createServerFn({ method: "GET" }).handler(async () => {
