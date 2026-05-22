@@ -2,23 +2,19 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Award, Compass, Heart, Sparkles, UserRound, Users } from "lucide-react";
 import { Layout } from "@/components/site/Layout";
 import { PageBanner } from "@/components/site/PageBanner";
-import { getPublicTeamMembers } from "@/lib/content.functions";
+import { getPublicSiteContent } from "@/lib/content.functions";
 import heroStory from "@/assets/hero-story.jpg";
 import founderPortrait from "@/assets/gallery/WhatsApp Image 2026-05-11 at 11.10.11 PM.jpeg";
 
 export const Route = createFileRoute("/about")({
-  loader: () => getPublicTeamMembers(),
+  loader: () => getPublicSiteContent(),
   head: () => ({
     meta: [
       { title: "About Us - Paranjape Tours" },
       { name: "description", content: "A heritage storytelling travel brand designing meaningful journeys." },
-      { name: "robots", content: "index,follow" },
       { property: "og:title", content: "About Paranjape Tours" },
       { property: "og:description", content: "Our story, mission and tour philosophy." },
-      { property: "og:url", content: "https://www.paranjapetours.com/about" },
-      { property: "og:type", content: "website" },
     ],
-    links: [{ rel: "canonical", href: "https://www.paranjapetours.com/about" }],
   }),
   component: About,
 });
@@ -60,16 +56,16 @@ function About() {
             Paranjape Tours & Travels began with a simple belief: forts, temples and historic cities deserve to be understood, not merely visited.
           </p>
           <p className="mt-4 text-justify leading-relaxed text-foreground/80">
-            What started as a personal passion for Indian history, temple architecture and historical research gradually evolved into a venture dedicated to meaningful heritage travel - built on careful storytelling, field study and genuine curiosity about India's past.
+            What started as a personal passion for Indian history, temple architecture and historical research gradually evolved into a venture dedicated to meaningful heritage travel — built on careful storytelling, field study and genuine curiosity about India’s past.
           </p>
           <p className="mt-4 text-justify leading-relaxed text-foreground/80">
             Our work draws from years of reading, research and on-ground exploration. Through architecture, inscriptions, landscapes and forgotten stories, we try to understand how politics, devotion, trade and everyday life shaped one another across centuries.
           </p>
           <p className="mt-4 text-justify leading-relaxed text-foreground/80">
-            That is why our journeys go beyond conventional sightseeing. Whether it is a fort trail in Maharashtra, a temple study tour, or a heritage walk through an old city, we focus on interpretation as much as experience - helping travellers notice not only what they see, but why it matters.
+            That is why our journeys go beyond conventional sightseeing. Whether it is a fort trail in Maharashtra, a temple study tour, or a heritage walk through an old city, we focus on interpretation as much as experience — helping travellers notice not only what they see, but why it matters.
           </p>
           <p className="mt-4 text-justify leading-relaxed text-foreground/80">
-            Today, we design thoughtful small-group journeys for families, students, researchers and curious travellers who seek depth, accuracy and a deeper connection with India's cultural and historical heritage.
+            Today, we design thoughtful small-group journeys for families, students, researchers and curious travellers who seek depth, accuracy and a deeper connection with India’s cultural and historical heritage.
           </p>
         </div>
       </section>
@@ -80,12 +76,12 @@ function About() {
             {
               icon: Compass,
               title: "Our Vision",
-              desc: "To reconnect people with India's civilisational heritage by transforming travel into a journey of understanding, curiosity and discovery.",
+              desc: "To reconnect people with India’s civilisational heritage by transforming travel into a journey of understanding, curiosity and discovery.",
             },
             {
               icon: Sparkles,
               title: "Our Mission",
-              desc: "To create immersive and research-driven heritage experiences that help travellers understand India's historical landscapes, architectural traditions and cultural legacy with depth, accuracy and wonder.",
+              desc: "To create immersive and research-driven heritage experiences that help travellers understand India’s historical landscapes, architectural traditions and cultural legacy with depth, accuracy and wonder.",
             },
             {
               icon: Heart,

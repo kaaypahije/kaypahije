@@ -27,7 +27,7 @@ import gondeshwarComplex from "@/assets/gallery/gondeshwar-complex.jpg";
 export const Route = createFileRoute("/")({
   loader: () => getPublicSiteContent(),
   headers: () => ({
-    "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+    "Cache-Control": "no-cache, no-store, must-revalidate",
   }),
   head: () => ({
     meta: [

@@ -34,8 +34,23 @@ type TourFaq = { q: string; a: string };
 type FetchContentOptions = {
   includeDraftTours?: boolean;
   includeUnpublishedGallery?: boolean;
-  includePastTours?: boolean;
 };
+
+function getEnvValue(...keys: string[]) {
+  for (const key of keys) {
+    const processValue = process.env[key];
+    if (typeof processValue === "string" && processValue.trim()) {
+      return processValue.trim();
+    }
+
+    const viteEnv = import.meta.env?.[key];
+    if (typeof viteEnv === "string" && viteEnv.trim()) {
+      return viteEnv.trim();
+    }
+  }
+
+  return "";
+}
 
 function normalizeTourStatus(value: unknown): "draft" | "published" {
   return String(value || "").trim().toLowerCase() === "draft" ? "draft" : "published";
@@ -76,64 +91,6 @@ function toIsoDateString(value: unknown): string | undefined {
   const month = String(parsedDate.getMonth() + 1).padStart(2, "0");
   const day = String(parsedDate.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-}
-
-function toTodayIsoDateString() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-function compareToursByUpcomingDate(a: ManagedTour, b: ManagedTour) {
-  const aDate = a.tourDate?.trim() ?? "";
-  const bDate = b.tourDate?.trim() ?? "";
-
-  if (aDate && bDate) {
-    if (aDate !== bDate) {
-      return aDate.localeCompare(bDate);
-    }
-    return a.title.localeCompare(b.title);
-  }
-
-  if (aDate) {
-    return -1;
-  }
-
-  if (bDate) {
-    return 1;
-  }
-
-  return a.title.localeCompare(b.title);
-}
-
-function arrangeToursByDate(
-  tours: ManagedTour[],
-  options: { includePastTours: boolean },
-) {
-  const today = toTodayIsoDateString();
-  const upcomingOrUndated: ManagedTour[] = [];
-  const pastTours: ManagedTour[] = [];
-
-  for (const tour of tours) {
-    const dateValue = tour.tourDate?.trim();
-    if (dateValue && dateValue < today) {
-      pastTours.push(tour);
-      continue;
-    }
-
-    upcomingOrUndated.push(tour);
-  }
-
-  upcomingOrUndated.sort(compareToursByUpcomingDate);
-
-  if (!options.includePastTours) {
-    return upcomingOrUndated;
-  }
-
-  pastTours.sort(compareToursByUpcomingDate);
-  return [...upcomingOrUndated, ...pastTours];
 }
 
 export type LegacyContentType = "tour" | "blog" | "testimonial" | "shop";
@@ -443,7 +400,6 @@ export async function fetchPublicSiteContent(
 ): Promise<PublicSiteContent> {
   const includeDraftTours = Boolean(options.includeDraftTours);
   const includeUnpublishedGallery = Boolean(options.includeUnpublishedGallery);
-  const includePastTours = Boolean(options.includePastTours ?? includeDraftTours);
 
   try {
     const pool = await getPool();
@@ -531,11 +487,8 @@ export async function fetchPublicSiteContent(
         }
       : staticHeroSection;
 
-    const visibleTours = includeDraftTours ? mergedTours : mergedTours.filter(isPublishedTour);
-    const arrangedTours = arrangeToursByDate(visibleTours, { includePastTours });
-
     return {
-      tours: arrangedTours,
+      tours: includeDraftTours ? mergedTours : mergedTours.filter(isPublishedTour),
       blogPosts: mergeBySlug(databaseBlogs, visibleStaticBlogs),
       testimonials: [...databaseTestimonials, ...visibleStaticTestimonials],
       teamMembers: mergeBySlug(databaseTeamMembers, staticTeamMembers),
@@ -567,13 +520,10 @@ export async function fetchPublicSiteContent(
       legacyKey: getLegacyShopKey(item),
     }));
 
-    const visibleTours = includeDraftTours
-      ? staticToursWithSource
-      : staticToursWithSource.filter(isPublishedTour);
-    const arrangedTours = arrangeToursByDate(visibleTours, { includePastTours });
-
     return {
-      tours: arrangedTours,
+      tours: includeDraftTours
+        ? staticToursWithSource
+        : staticToursWithSource.filter(isPublishedTour),
       blogPosts: staticBlogsWithSource,
       testimonials: staticTestimonialsWithLegacy,
       teamMembers: staticTeamMembers,
@@ -583,30 +533,6 @@ export async function fetchPublicSiteContent(
         : staticGalleryItems.filter((item) => item.isPublished),
       heroSection: staticHeroSection,
       categories: buildStaticCategories(),
-      databaseAvailable: false,
-    };
-  }
-}
-
-export async function fetchPublicTeamMembers(): Promise<{
-  teamMembers: TeamMember[];
-  databaseAvailable: boolean;
-}> {
-  try {
-    const pool = await getPool();
-    const [teamMemberRows] = await pool.query<any[]>(
-      "SELECT * FROM about_team_members ORDER BY updated_at DESC, id DESC",
-    );
-    const databaseTeamMembers = teamMemberRows.map(mapTeamMemberRow);
-
-    return {
-      teamMembers: mergeBySlug(databaseTeamMembers, staticTeamMembers),
-      databaseAvailable: true,
-    };
-  } catch (error) {
-    console.error("Unable to load MySQL team members, falling back to static content.", error);
-    return {
-      teamMembers: staticTeamMembers,
       databaseAvailable: false,
     };
   }
@@ -804,33 +730,23 @@ function normalizeContactEnquiryInput(input: ContactEnquiryInput) {
 }
 
 function getWeb3FormsAccessKey() {
-  return (process.env.WEB3FORMS_ACCESS_KEY ?? process.env.VITE_WEB3FORMS_ACCESS_KEY ?? "").trim();
+  return getEnvValue("WEB3FORMS_ACCESS_KEY", "VITE_WEB3FORMS_ACCESS_KEY");
 }
 
 function getAppsScriptWebAppUrl() {
-  return (
-    process.env.APPS_SCRIPT_WEB_APP_URL ??
-    process.env.VITE_APPS_SCRIPT_WEB_APP_URL ??
-    "https://script.google.com/macros/s/AKfycbzGA_vIZa_MiRZb4v56kDJ2nyjyMI_OUXZKKia1UyZTKB_UsKMIVlzr2zQNtq0-n8gw/exec"
-  ).trim();
+  return getEnvValue("APPS_SCRIPT_WEB_APP_URL", "VITE_APPS_SCRIPT_WEB_APP_URL");
 }
 
 function getAppsScriptSecret() {
-  return (process.env.APPS_SCRIPT_SECRET ?? "").trim();
+  return getEnvValue("APPS_SCRIPT_SECRET");
 }
 
 function getGoogleSheetId() {
-  return (
-    process.env.GOOGLE_SHEET_ID ??
-    process.env.VITE_GOOGLE_SHEET_ID ??
-    "1UQmqcRhz1lhvrl3KJ1eXR3z58Sbeo6mgiI3b4WgUkoE"
-  ).trim();
+  return getEnvValue("GOOGLE_SHEET_ID", "VITE_GOOGLE_SHEET_ID");
 }
 
 function getGoogleSheetName() {
-  return (
-    (process.env.GOOGLE_SHEET_NAME ?? process.env.VITE_GOOGLE_SHEET_NAME ?? "").trim() || "Enquiries"
-  );
+  return getEnvValue("GOOGLE_SHEET_NAME", "VITE_GOOGLE_SHEET_NAME") || "Enquiries";
 }
 
 function buildContactEnquiryEmailPayload(normalized: NormalizedContactEnquiryInput) {
@@ -948,6 +864,14 @@ async function sendContactEnquiryToAppsScript(normalized: NormalizedContactEnqui
   }
 
   return result;
+}
+
+function getSettledErrorMessage(result: PromiseSettledResult<unknown>, fallbackMessage: string) {
+  if (result.status !== "rejected") {
+    return "";
+  }
+
+  return result.reason instanceof Error ? result.reason.message : fallbackMessage;
 }
 
 async function getCategoryLabel(categoryId?: number) {
@@ -1546,29 +1470,19 @@ export async function submitPublicContactEnquiry(input: ContactEnquiryInput) {
   const sentToGoogleSheet =
     appsScriptResult.status === "fulfilled" &&
     !(typeof appsScriptResult.value === "object" && appsScriptResult.value?.skipped);
-  const databaseError =
-    databaseResult.status === "rejected"
-      ? databaseResult.reason instanceof Error
-        ? databaseResult.reason.message
-        : "We couldn't save your enquiry."
-      : "";
-  const emailError =
-    emailResult.status === "rejected"
-      ? emailResult.reason instanceof Error
-        ? emailResult.reason.message
-        : "We couldn't send your enquiry email."
-      : "";
-  const googleSheetError =
-    appsScriptResult.status === "rejected"
-      ? appsScriptResult.reason instanceof Error
-        ? appsScriptResult.reason.message
-        : "We couldn't save your enquiry to Google Sheets."
-      : "";
+  const databaseError = getSettledErrorMessage(databaseResult, "We couldn't save your enquiry.");
+  const emailError = getSettledErrorMessage(emailResult, "We couldn't send your enquiry email.");
+  const googleSheetError = getSettledErrorMessage(
+    appsScriptResult,
+    "We couldn't save your enquiry to Google Sheets.",
+  );
 
-  if (!sentToGoogleSheet) {
+  if (!savedToDatabase && !sentToEmail && !sentToGoogleSheet) {
     throw new Error(
       googleSheetError ||
-        "We couldn't save your enquiry to Google Sheets right now. Please try again.",
+        emailError ||
+        databaseError ||
+        "We couldn't submit your enquiry right now.",
     );
   }
 

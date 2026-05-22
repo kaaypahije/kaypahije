@@ -162,7 +162,7 @@ function Contact() {
   const [formData, setFormData] = useState<SimpleContactFormState>(initialFormState);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitState, setSubmitState] = useState<{
-    tone: "idle" | "success" | "error";
+    tone: "idle" | "success" | "warning" | "error";
     message: string;
   }>({
     tone: "idle",
@@ -188,20 +188,29 @@ function Contact() {
 
       const savedToDatabase = Boolean(result?.savedToDatabase);
       const sentToEmail = Boolean(result?.sentToEmail);
+      const sentToGoogleSheet = Boolean(result?.sentToGoogleSheet);
       const referenceNumber = Number(result?.enquiryId ?? 0);
+      const googleSheetError =
+        typeof result?.googleSheetError === "string" ? result.googleSheetError.trim() : "";
+      const deliveredDestinations = [
+        savedToDatabase ? "saved" : "",
+        sentToEmail ? "emailed" : "",
+        sentToGoogleSheet ? "logged to our sheet" : "",
+      ].filter(Boolean);
+
+      const deliverySummary =
+        deliveredDestinations.length > 0
+          ? deliveredDestinations.join(", ").replace(/,([^,]*)$/, " and$1")
+          : "submitted";
 
       setSubmitState({
-        tone: "success",
+        tone: !sentToGoogleSheet && googleSheetError ? "warning" : "success",
         message:
-          savedToDatabase && sentToEmail
-            ? referenceNumber
-              ? `Thanks. Your enquiry was emailed and saved successfully. Reference #${referenceNumber}.`
-              : "Thanks. Your enquiry was emailed and saved successfully."
-            : sentToEmail
-              ? "Thanks. Your enquiry email was sent successfully."
-              : referenceNumber
-                ? `Thanks. Your enquiry was saved successfully. Reference #${referenceNumber}.`
-                : "Thanks. Your enquiry was saved successfully.",
+          `${referenceNumber ? `Thanks. Your enquiry was ${deliverySummary} successfully. Reference #${referenceNumber}.` : `Thanks. Your enquiry was ${deliverySummary} successfully.`}${
+            !sentToGoogleSheet && googleSheetError
+              ? ` Google Sheet sync failed: ${googleSheetError}`
+              : ""
+          }`,
       });
       setFormData(initialFormState);
     } catch (error) {
@@ -296,6 +305,8 @@ function Contact() {
               className={`mt-5 rounded-xl px-4 py-3 text-sm ${
                 submitState.tone === "success"
                   ? "border border-emerald-300/50 bg-emerald-50 text-emerald-800"
+                  : submitState.tone === "warning"
+                    ? "border border-amber-300/60 bg-amber-50 text-amber-900"
                   : "border border-destructive/30 bg-destructive/10 text-destructive"
               }`}
             >

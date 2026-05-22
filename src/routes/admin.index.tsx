@@ -4,7 +4,7 @@ import {
   BookOpen,
   Database,
   FolderTree,
-  Image as ImageIcon,
+  Image,
   ImagePlus,
   LogOut,
   MessageSquareQuote,
@@ -226,6 +226,8 @@ const DEFAULT_IMAGE_UPLOAD_OPTIONS: ImageUploadOptions = {
 const HERO_DESKTOP_UPLOAD_OPTIONS: ImageUploadOptions = {
   maxWidth: 1920,
   maxHeight: 1080,
+  minWidth: 1280,
+  minHeight: 720,
   quality: 0.78,
   maxFileSizeBytes: 8 * 1024 * 1024,
   allowedMimeTypes: HERO_ACCEPTED_FILE_TYPES,
@@ -235,6 +237,8 @@ const HERO_DESKTOP_UPLOAD_OPTIONS: ImageUploadOptions = {
 const HERO_MOBILE_UPLOAD_OPTIONS: ImageUploadOptions = {
   maxWidth: 1080,
   maxHeight: 1350,
+  minWidth: 720,
+  minHeight: 900,
   quality: 0.78,
   maxFileSizeBytes: 8 * 1024 * 1024,
   allowedMimeTypes: HERO_ACCEPTED_FILE_TYPES,
@@ -784,7 +788,7 @@ function AdminDashboard() {
     {
       id: "hero",
       label: "Hero Section",
-      icon: ImageIcon,
+      icon: Image,
       count: "1",
       note: heroSection.source === "database" ? "Homepage hero managed in admin" : "Using fallback hero settings",
     },
@@ -1323,10 +1327,10 @@ function AdminDashboard() {
                       value={heroDraft.desktopImage}
                       onChange={(value) => setHeroDraft((prev) => ({ ...prev, desktopImage: value }))}
                       uploadLabel="Choose desktop banner image"
+                      urlPlaceholder="https://example.com/hero-desktop.jpg"
                       helper="Recommended: 1920x1080 (minimum 1280x720). JPG, PNG, WEBP only. Uploaded files are auto-optimized."
                       uploadOptions={HERO_DESKTOP_UPLOAD_OPTIONS}
                       accept="image/jpeg,image/png,image/webp"
-                      enableUrlInput={false}
                     />
 
                     <SingleImagePicker
@@ -1334,10 +1338,10 @@ function AdminDashboard() {
                       value={heroDraft.mobileImage}
                       onChange={(value) => setHeroDraft((prev) => ({ ...prev, mobileImage: value }))}
                       uploadLabel="Choose mobile banner image"
+                      urlPlaceholder="https://example.com/hero-mobile.jpg"
                       helper="Recommended: 1080x1350 (minimum 720x900). Leave blank to use desktop image on mobile."
                       uploadOptions={HERO_MOBILE_UPLOAD_OPTIONS}
                       accept="image/jpeg,image/png,image/webp"
-                      enableUrlInput={false}
                     />
                   </div>
 
@@ -2802,34 +2806,26 @@ function SingleImagePicker({
   value,
   onChange,
   uploadLabel,
-  urlPlaceholder = "",
+  urlPlaceholder,
   helper,
   uploadOptions,
   accept,
-  enableUrlInput = true,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   uploadLabel: string;
-  urlPlaceholder?: string;
+  urlPlaceholder: string;
   helper?: string;
   uploadOptions?: ImageUploadOptions;
   accept?: string;
-  enableUrlInput?: boolean;
 }) {
   const [mode, setMode] = useState<ImageInputMode>("upload");
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [selectedFileName, setSelectedFileName] = useState("");
   const hasImage = value.trim().length > 0;
 
   useEffect(() => {
     setUploadError(null);
-
-    if (!enableUrlInput) {
-      setMode("upload");
-      return;
-    }
 
     if (value.trim().startsWith("data:")) {
       setMode("upload");
@@ -2846,19 +2842,18 @@ function SingleImagePicker({
 
   async function handleImageUpload(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    event.target.value = "";
 
     if (!file) {
       return;
     }
 
     setUploadError(null);
-    setSelectedFileName(file.name);
 
     try {
       onChange(await readFileAsDataUrl(file, uploadOptions));
       setMode("upload");
     } catch (error) {
-      setSelectedFileName("");
       setUploadError(formatError(error));
     }
   }
@@ -2912,8 +2907,7 @@ function SingleImagePicker({
               <ImagePlus size={14} />
               Upload image
             </button>
-            {enableUrlInput && (
-              <button
+            <button
                 type="button"
                 onClick={() => setMode("url")}
                 className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium ${
@@ -2922,13 +2916,12 @@ function SingleImagePicker({
                     : "border-white/10 bg-white/[0.04] text-white/75"
                 }`}
               >
-                <PencilLine size={14} />
-                Use image URL
-              </button>
-            )}
+              <PencilLine size={14} />
+              Use image URL
+            </button>
           </div>
 
-          {mode === "upload" || !enableUrlInput ? (
+          {mode === "upload" ? (
             <div>
               <label className="mb-2 block text-xs uppercase tracking-[0.2em] text-white/40">
                 {uploadLabel}
@@ -2936,17 +2929,9 @@ function SingleImagePicker({
               <input
                 type="file"
                 accept={accept ?? "image/*"}
-                onClick={(event) => {
-                  event.currentTarget.value = "";
-                }}
                 onChange={(event) => void handleImageUpload(event)}
                 className="block w-full rounded-2xl border border-white/10 bg-black/30 px-4 py-3 text-sm text-white file:mr-4 file:rounded-full file:border-0 file:bg-[linear-gradient(135deg,#ff7a18_0%,#ff3d71_100%)] file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white"
               />
-              {selectedFileName && !uploadError && (
-                <p className="mt-2 text-xs text-emerald-300">
-                  Selected: {selectedFileName}. Click &quot;Save hero section&quot; to publish.
-                </p>
-              )}
               {uploadError && <p className="mt-2 text-xs text-red-300">{uploadError}</p>}
             </div>
           ) : (
