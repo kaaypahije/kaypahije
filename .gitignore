@@ -7,13 +7,19 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Local environment files
+.env
+.env.production
+.env.*.local
+
+# Runtime uploads
+uploads/
+backend/uploads/
+
 node_modules
-bun.lockb
-bun.lock
 dist
 dist-ssr
 .output
-.vercel
 .vinxi
 .tanstack/**
 .nitro

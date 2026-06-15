@@ -1,147 +1,191 @@
-import { Link } from "@tanstack/react-router";
-import { Facebook, Instagram, Mail, MapPin, Phone, Youtube } from "lucide-react";
-import footerBackdrop from "@/assets/gallery/gondeshwar-complex.jpg";
-import { siteContact } from "@/data/siteContact";
-import { tourListingFilters } from "@/data/tourFilters";
-import { WhatsAppIcon } from "./WhatsAppIcon";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ExternalLink, Mail, MapPin, Phone } from "lucide-react";
+import logo from "@/assets/logo-optimized.jpg";
 
-const socialLinks = [
-  { icon: Instagram, href: "https://www.instagram.com/firasti_heritage/", label: "Instagram" },
-  { icon: Facebook, href: "https://www.facebook.com/peshwehistory/", label: "Facebook" },
-  { icon: Youtube, href: "https://www.youtube.com/@CAShantanuParanjape", label: "YouTube" },
-] as const;
-
-const footerTourCategories = tourListingFilters.filter((filter) => filter.value !== "all");
+const links = {
+  Company: [
+    { to: "/", label: "Home" },
+    { to: "/categories", label: "Categories" },
+    { to: "/yashaswini-mart", label: "Yashaswini Mart" },
+    { to: "/listings", label: "Business Listings" },
+    { to: "/about", label: "About Us" },
+    { to: "/contact", label: "Contact Us" },
+  ],
+  Explore: [
+    { to: "/categories", label: "All Categories" },
+    { to: "/listings", label: "Listings" },
+    { to: "/listings?category=Restaurants", label: "Restaurants" },
+    { to: "/listings?category=Hotels", label: "Hotels" },
+  ],
+};
 
 export function Footer() {
+  const [showRadioTooltip, setShowRadioTooltip] = useState(false);
+  const radioTooltipTimerRef = useRef<number | null>(null);
+  const mapQuery = "Parbhani, Maharashtra, India";
+  const mapEmbedUrl = `https://www.google.com/maps?q=${encodeURIComponent(mapQuery)}&z=12&output=embed`;
+  const directionsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+
+  useEffect(() => {
+    return () => {
+      if (radioTooltipTimerRef.current !== null) {
+        window.clearTimeout(radioTooltipTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showMobileRadioTooltip = () => {
+    setShowRadioTooltip(true);
+    if (radioTooltipTimerRef.current !== null) {
+      window.clearTimeout(radioTooltipTimerRef.current);
+    }
+    radioTooltipTimerRef.current = window.setTimeout(() => {
+      setShowRadioTooltip(false);
+    }, 1400);
+  };
+
   return (
-    <footer className="relative isolate mt-24 overflow-hidden border-t border-border bg-[color-mix(in_oklab,var(--secondary)_60%,var(--background))]">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(143,89,47,0.08),transparent_42%)]" />
-        <img
-          src={footerBackdrop}
-          alt=""
-          className="absolute inset-0 h-full w-full scale-[1.03] object-cover object-center opacity-[0.26] [filter:sepia(0.16)_saturate(1)_brightness(0.94)_contrast(1)] sm:opacity-[0.3] md:opacity-[0.38]"
-        />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(247,241,232,0.82)_0%,rgba(247,241,232,0.64)_40%,rgba(247,241,232,0.74)_100%)] sm:bg-[linear-gradient(180deg,rgba(247,241,232,0.8)_0%,rgba(247,241,232,0.58)_42%,rgba(247,241,232,0.7)_100%)] md:bg-[linear-gradient(90deg,rgba(247,241,232,0.84)_0%,rgba(247,241,232,0.64)_24%,rgba(247,241,232,0.42)_52%,rgba(247,241,232,0.5)_76%,rgba(247,241,232,0.64)_100%)]" />
-        <div className="absolute inset-x-0 top-0 h-[58%] bg-[linear-gradient(180deg,rgba(247,241,232,0.36)_0%,rgba(247,241,232,0.16)_62%,transparent_100%)] md:h-[46%]" />
-      </div>
-      <div className="container-prose relative z-10 grid items-start gap-x-8 gap-y-12 py-14 md:grid-cols-2 md:gap-x-12 lg:grid-cols-[1.2fr_0.8fr_0.9fr_1.15fr] lg:gap-x-14 xl:gap-x-16">
-        <div className="max-w-sm">
-          <div className="flex items-center gap-2 mb-4">
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground font-serif">
-              &#2346;&#2366;
-            </span>
-            <span className="font-serif text-xl text-primary">Paranjape Tours</span>
-          </div>
-          <p className="text-sm leading-9 text-foreground/85 [text-align:justify] sm:leading-8">
-            A heritage storytelling travel experience brand &mdash; helping you rediscover history through forts,
-            temples, walks and stories.
-          </p>
-        </div>
-
-        <div className="min-w-0">
-          <h4 className="mb-5 font-serif text-lg text-primary">Quick Links</h4>
-          <ul className="space-y-3 text-sm">
-            {[
-              ["Home", "/"],
-              ["About", "/about"],
-              ["Tours", "/tours"],
-              ["Gallery", "/gallery"],
-              ["Shop", "/shop"],
-              ["Blog", "/blog"],
-              ["Contact", "/contact"],
-              ["Privacy Policy", "/privacy-policy"],
-              ["Terms and Conditions", "/terms-and-conditions"],
-              ["General FAQs", "/general-faqs"],
-            ].map(([label, to]) => (
-              <li key={to}>
-                <Link to={to as string} className="text-foreground/85 transition-colors hover:text-primary">
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="min-w-0 max-w-[14rem]">
-          <h4 className="mb-5 font-serif text-lg text-primary">Tour Categories</h4>
-          <ul className="space-y-4 text-sm">
-            {footerTourCategories.map((filter) => (
-              <li key={filter.value}>
-                <Link
-                  to="/tours"
-                  search={{ type: filter.value }}
-                  className="text-foreground/85 transition-colors hover:text-primary"
-                >
-                  {filter.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-6 border-t border-border/70 pt-5">
-            <p className="mb-4 text-[0.7rem] uppercase tracking-[0.24em] text-foreground/70">
-              Follow Us
+    <footer className="relative mt-4 bg-primary text-primary-foreground">
+      <div className="absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-accent to-transparent" />
+      <div className="mx-auto max-w-7xl px-4 py-5 md:px-6 md:py-6">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+          <div className="lg:col-span-2 space-y-2">
+            <div className="inline-flex items-center gap-2 rounded-xl bg-white p-2.5 shadow-soft">
+              <img
+                src={logo}
+                alt="Kay Pahije"
+                width={99}
+                height={66}
+                loading="lazy"
+                decoding="async"
+                className="h-10 w-auto md:h-11"
+              />
+            </div>
+            <p className="max-w-[22rem] text-xs md:text-sm text-primary-foreground/70 leading-relaxed">
+              Discover trusted local businesses near you, all in one place.
             </p>
-            <div className="flex items-center gap-4">
-              {socialLinks.map(({ icon: Icon, href, label }) => (
-                <a
-                  key={label}
-                  href={href}
-                  aria-label={label}
-                  target={href === "#" ? undefined : "_blank"}
-                  rel={href === "#" ? undefined : "noreferrer"}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border text-foreground/80 transition-colors hover:border-primary hover:text-primary"
+            <div className="space-y-0.5 text-xs md:text-sm text-primary-foreground/80">
+              <p className="flex items-center gap-2 leading-6">
+                <MapPin className="h-3.5 w-3.5 text-accent" /> Parbhani, Maharashtra, India
+              </p>
+              <p className="flex items-center gap-2 leading-6">
+                <Phone className="h-3.5 w-3.5 text-accent" /> +91 8763900900, +91 9021414114
+              </p>
+              <p className="flex items-center gap-2 leading-6">
+                <Mail className="h-3.5 w-3.5 text-accent" /> kaaypahije@gmail.com
+              </p>
+            </div>
+            <div className="flex gap-2 pt-1.5">
+              <a
+                href="#"
+                aria-label="Instagram"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 hover:bg-accent transition-colors"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                  <path d="M7.75 2h8.5A5.75 5.75 0 0 1 22 7.75v8.5A5.75 5.75 0 0 1 16.25 22h-8.5A5.75 5.75 0 0 1 2 16.25v-8.5A5.75 5.75 0 0 1 7.75 2Zm0 1.8A3.95 3.95 0 0 0 3.8 7.75v8.5a3.95 3.95 0 0 0 3.95 3.95h8.5a3.95 3.95 0 0 0 3.95-3.95v-8.5a3.95 3.95 0 0 0-3.95-3.95h-8.5Zm9.3 1.35a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4ZM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 1.8A3.2 3.2 0 1 0 12 15.2 3.2 3.2 0 0 0 12 8.8Z" />
+                </svg>
+              </a>
+              <a
+                href="https://liveradios.in/radio-parbhani-90-8.html"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Radio"
+                className="group relative inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/10 hover:bg-accent transition-colors"
+                onTouchStart={showMobileRadioTooltip}
+                onFocus={showMobileRadioTooltip}
+                onBlur={() => setShowRadioTooltip(false)}
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+                  <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+                  <path
+                    d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M6 6a8.5 8.5 0 0 0 0 12M18 6a8.5 8.5 0 0 1 0 12"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <span
+                  className={`pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-black/85 px-2 py-1 text-[11px] text-white opacity-0 shadow-md transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 group-active:opacity-100 ${
+                    showRadioTooltip ? "opacity-100" : ""
+                  }`}
                 >
-                  <Icon size={16} />
-                </a>
-              ))}
+                  Listen to Radio Parbhani 90.8 FM
+                </span>
+              </a>
+            </div>
+          </div>
+
+          {Object.entries(links).map(([title, items]) => (
+            <div key={title}>
+              <h4 className="text-xs md:text-sm font-semibold uppercase tracking-wider text-accent mb-2">
+                {title}
+              </h4>
+              <ul className="space-y-1">
+                {items.map((l) => (
+                  <li key={l.label}>
+                    <Link
+                      to={l.to}
+                      className="text-xs md:text-sm text-primary-foreground/70 hover:text-accent transition-colors"
+                    >
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+
+          <div className="lg:col-span-1">
+            <h4 className="text-xs md:text-sm font-semibold uppercase tracking-wider text-accent mb-2">
+              Our Location
+            </h4>
+            <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/5 shadow-soft">
+              <div className="relative h-40 md:h-44">
+                <iframe
+                  title="Kay Pahije location map"
+                  src={mapEmbedUrl}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  className="absolute inset-0 h-full w-full"
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent p-2.5">
+                  <div className="flex items-end justify-between gap-2">
+                    <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-primary shadow-soft">
+                      <MapPin className="h-3 w-3 text-accent" />
+                      Parbhani, Maharashtra
+                    </div>
+                    <a
+                      href={directionsUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-primary shadow-soft transition-colors hover:bg-accent hover:text-accent-foreground"
+                    >
+                      Directions <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="min-w-0">
-          <h4 className="mb-5 font-serif text-lg text-primary">Get in Touch</h4>
-          <ul className="space-y-3.5 text-sm leading-7 text-foreground/90">
-            <li className="flex items-start gap-3">
-              <Phone size={16} className="mt-1 shrink-0 text-gold" />
-              <a href={siteContact.primaryPhoneHref} className="transition-colors hover:text-primary">
-                {siteContact.primaryPhone}
-              </a>
-            </li>
-            <li className="flex items-start gap-3">
-              <WhatsAppIcon size={16} className="mt-1 shrink-0 text-gold" />
+        <div className="mt-4 flex items-center justify-center border-t border-white/10 pt-2.5 text-[11px] md:text-xs text-primary-foreground/60">
+          <div className="text-center space-y-1">
+            <p>
+              © 2026 All Rights Reserved By Kay Pahije. Designed By{" "}
               <a
-                href={siteContact.whatsappUrl}
+                href="https://webakoof.com/index.html"
                 target="_blank"
                 rel="noreferrer"
-                className="transition-colors hover:text-primary"
+                className="font-semibold text-primary-foreground underline decoration-primary-foreground/40 underline-offset-2 hover:text-accent hover:decoration-accent transition-colors"
               >
-                Personal: {siteContact.whatsappPhone}
+                Webakoof
               </a>
-            </li>
-            <li className="flex items-start gap-3">
-              <Mail size={16} className="mt-1 shrink-0 text-gold" />
-              <a href={siteContact.mailtoHref} className="break-all transition-colors hover:text-primary">
-                {siteContact.email}
-              </a>
-            </li>
-            <li className="flex items-start gap-3">
-              <MapPin size={16} className="mt-1 shrink-0 text-gold" />
-              <a
-                href={siteContact.mapUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="transition-colors hover:text-primary"
-              >
-                {siteContact.address}
-              </a>
-            </li>
-          </ul>
+            </p>
+          </div>
         </div>
-      </div>
-      <div className="relative z-10 border-t border-border/80 bg-[color-mix(in_oklab,var(--background)_74%,transparent)] px-4 py-5 text-center text-[0.82rem] font-medium leading-6 text-foreground/75 backdrop-blur-sm">
-        &copy; {new Date().getFullYear()} Paranjape Tours. Crafted with reverence for living heritage.
       </div>
     </footer>
   );
