@@ -1,5 +1,0 @@
-{
-  "watch": ["src", "scripts"],
-  "ext": "js,mjs,cjs,json",
-  "ignore": ["uploads/**"]
-}
