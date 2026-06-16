@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { Menu, X, PlusCircle } from "lucide-react";
-import logo from "@/assets/logo-optimized.jpg";
+import logo from "@/assets/paranjape-logo.svg";
 
 const nav = [
   { to: "/", label: "Home" },
@@ -36,7 +36,7 @@ export function Header() {
         <Link to="/" className="flex items-center gap-2">
           <img
             src={logo}
-            alt="Kay Pahije"
+            alt="Paranjape Tours"
             width={126}
             height={84}
             decoding="async"
