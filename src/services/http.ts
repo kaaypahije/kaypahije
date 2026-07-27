@@ -1,14 +1,10 @@
-const LOCAL_API_BASE_URL = "http://localhost:5000";
+const DEV_API_BASE_URL = "/api";
 const PRODUCTION_API_BASE_URL = "https://api.kaypahije.com";
 
 const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/$/, "");
-const runningOnLocalhost =
-  typeof window !== "undefined" &&
-  ["localhost", "127.0.0.1"].includes(window.location.hostname);
-const shouldUseLocalDevApi = import.meta.env.DEV && runningOnLocalhost;
 
 const API_BASE_URL =
-  (shouldUseLocalDevApi ? LOCAL_API_BASE_URL : configuredApiBaseUrl) || PRODUCTION_API_BASE_URL;
+  (import.meta.env.DEV ? DEV_API_BASE_URL : configuredApiBaseUrl) || PRODUCTION_API_BASE_URL;
 
 export function getApiBaseUrl() {
   return API_BASE_URL;

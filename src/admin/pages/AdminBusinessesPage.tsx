@@ -10,7 +10,6 @@ import {
   fetchBusinesses,
   fetchCategories,
   fetchSubcategoriesByCategory,
-  seedYashaswiniDefaults,
   updateBusiness,
 } from "@/services/api";
 import { getApiBaseUrl } from "@/services/http";
@@ -97,12 +96,32 @@ function formatBusinessPrice(
   return [`₹${formattedAmount}`, priceLabel].filter(Boolean).join(" ");
 }
 
+function normalizeMobileNumber(value: string | null | undefined) {
+  const digits = String(value || "")
+    .trim()
+    .replace(/\D/g, "");
+
+  if (digits.length === 12 && digits.startsWith("91")) {
+    return digits.slice(2);
+  }
+
+  return digits;
+}
+
+function isValidBusinessEmail(value: string) {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) {
+    return true;
+  }
+
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
+}
+
 export function AdminBusinessesPage() {
   const [searchParams] = useSearchParams();
   const routeSegment = searchParams.get("segment") || "";
   const isYashaswiniSegment = routeSegment.toLowerCase() === "yashaswini";
   const previousRouteSegment = useRef(routeSegment);
-  const attemptedAutoImportRef = useRef(false);
   const { token } = useAuth();
   const [rows, setRows] = useState<Business[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -115,6 +134,7 @@ export function AdminBusinessesPage() {
   const [subcategoryFilter, setSubcategoryFilter] = useState("");
   const [minPriceFilter, setMinPriceFilter] = useState("");
   const [maxPriceFilter, setMaxPriceFilter] = useState("");
+  const [subcategoryOptionsLoading, setSubcategoryOptionsLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
@@ -122,7 +142,8 @@ export function AdminBusinessesPage() {
   const [logoPreview, setLogoPreview] = useState("");
   const [bannerPreview, setBannerPreview] = useState("");
   const [removedGalleryIds, setRemovedGalleryIds] = useState<number[]>([]);
-  const [importingDefaults, setImportingDefaults] = useState(false);
+  const formSubcategoryRequestId = useRef(0);
+  const filterSubcategoryRequestId = useRef(0);
 
   const {
     register,
@@ -172,26 +193,38 @@ export function AdminBusinessesPage() {
     () => categories.find((category) => category.id === Number(watchedCategoryId)) || null,
     [categories, watchedCategoryId],
   );
+  const selectedFilterCategory = useMemo(
+    () =>
+      categories.find((category) => String(category.id) === categoryFilter) || null,
+    [categories, categoryFilter],
+  );
 
   const yashaswiniCategoryIds = useMemo(
     () =>
       categories
-        .filter((category) => isYashaswiniMartCategoryName(category.name))
+        .filter((category) => isYashaswiniMartCategoryName(category))
         .map((category) => category.id),
     [categories],
   );
 
-  const isYashaswiniMode = isYashaswiniSegment || categoryFilter === YASHASWINI_FILTER_VALUE;
+  const isYashaswiniMode =
+    isYashaswiniSegment ||
+    categoryFilter === YASHASWINI_FILTER_VALUE ||
+    isYashaswiniMartCategoryName(selectedFilterCategory);
   const showProductCodeField =
-    isYashaswiniMode || isYashaswiniMartCategoryName(selectedFormCategory?.name);
+    isYashaswiniMode || isYashaswiniMartCategoryName(selectedFormCategory);
   const canAutoAssignSubcategory =
-    !isYashaswiniMode && Number(watchedCategoryId) > 0 && subcategoryOptions.length === 0;
+    !isYashaswiniMode &&
+    Number(watchedCategoryId) > 0 &&
+    !subcategoryOptionsLoading &&
+    subcategoryOptions.length === 0;
 
   const formCategories = useMemo(() => {
-    if (!isYashaswiniMode) {
-      return categories;
-    }
-    return categories.filter((category) => isYashaswiniMartCategoryName(category.name));
+    return categories.filter((category) =>
+      isYashaswiniMode
+        ? isYashaswiniMartCategoryName(category)
+        : !isYashaswiniMartCategoryName(category),
+    );
   }, [categories, isYashaswiniMode]);
 
   const logoFilePreview = useMemo(() => {
@@ -231,35 +264,68 @@ export function AdminBusinessesPage() {
   }
 
   async function loadSubcategories(categoryId: number, target: "form" | "filter" = "form") {
+    const requestIdRef = target === "form" ? formSubcategoryRequestId : filterSubcategoryRequestId;
+    const requestId = ++requestIdRef.current;
+
     if (!categoryId) {
       if (target === "form") {
         setSubcategoryOptions([]);
+        setSubcategoryOptionsLoading(false);
       } else {
         setFilterSubcategories([]);
       }
       return;
     }
 
+    if (target === "form") {
+      setSubcategoryOptions([]);
+      setSubcategoryOptionsLoading(true);
+    } else {
+      setFilterSubcategories([]);
+    }
+
     try {
       const response = await fetchSubcategoriesByCategory(categoryId);
+      if (requestIdRef.current !== requestId) {
+        return;
+      }
+
       if (target === "form") {
         setSubcategoryOptions(response.data);
       } else {
         setFilterSubcategories(response.data);
       }
     } catch (_error) {
-      toast.error("Unable to load subcategories");
+      if (requestIdRef.current === requestId) {
+        toast.error("Unable to load subcategories");
+        if (target === "form") {
+          setSubcategoryOptions([]);
+        } else {
+          setFilterSubcategories([]);
+        }
+      }
+    } finally {
+      if (requestIdRef.current === requestId && target === "form") {
+        setSubcategoryOptionsLoading(false);
+      }
     }
   }
 
-  async function fetchYashaswiniRows(selectedSubcategoryId?: number) {
+  async function fetchYashaswiniRows(
+    selectedCategoryId?: number,
+    selectedSubcategoryId?: number,
+  ) {
     let categoryIds = yashaswiniCategoryIds;
 
+    if (selectedCategoryId && categoryIds.includes(selectedCategoryId)) {
+      categoryIds = [selectedCategoryId];
+    }
+
     if (categoryIds.length === 0) {
-      const response = await fetchCategories({ page: 1, limit: 300 });
+      const response = await fetchCategories({ page: 1, limit: 300, status: "active", yashaswini: true });
       const fetchedCategories = response.data;
       const matched = fetchedCategories
-        .filter((category) => isYashaswiniMartCategoryName(category.name))
+        .filter((category) => isYashaswiniMartCategoryName(category))
         .map((category) => category.id);
 
       if (matched.length > 0) {
@@ -283,6 +349,7 @@ export function AdminBusinessesPage() {
           subcategoryId: selectedSubcategoryId,
           minPrice: minPriceFilter || undefined,
           maxPrice: maxPriceFilter || undefined,
+          yashaswini: true,
         }),
       ),
     );
@@ -299,57 +366,18 @@ export function AdminBusinessesPage() {
     );
   }
 
-  async function importDefaultYashaswiniBusinesses(showToast = true) {
-    if (!token) {
-      return false;
-    }
-
-    try {
-      setImportingDefaults(true);
-      const response = await seedYashaswiniDefaults(token);
-      const createdCount = response.data.created.length;
-
-      if (showToast) {
-        if (createdCount > 0) {
-          toast.success(`Imported ${createdCount} default Yashaswini businesses`);
-        } else {
-          toast.success("Default Yashaswini businesses are already present");
-        }
-      }
-
-      return true;
-    } catch (error) {
-      if (showToast) {
-        const message = error instanceof Error ? error.message : "Failed to import defaults";
-        toast.error(message);
-      }
-      return false;
-    } finally {
-      setImportingDefaults(false);
-    }
-  }
-
   async function loadData() {
     try {
       setLoading(true);
 
       if (isYashaswiniMode) {
         const pageSize = 10;
+        const selectedCategoryId =
+          categoryFilter && categoryFilter !== YASHASWINI_FILTER_VALUE
+            ? Number(categoryFilter)
+            : undefined;
         const selectedSubcategoryId = subcategoryFilter ? Number(subcategoryFilter) : undefined;
-        let mergedRows = await fetchYashaswiniRows(selectedSubcategoryId);
-
-        if (
-          mergedRows.length === 0 &&
-          token &&
-          !attemptedAutoImportRef.current &&
-          !subcategoryFilter
-        ) {
-          attemptedAutoImportRef.current = true;
-          const imported = await importDefaultYashaswiniBusinesses(false);
-          if (imported) {
-            mergedRows = await fetchYashaswiniRows(selectedSubcategoryId);
-          }
-        }
+        const mergedRows = await fetchYashaswiniRows(selectedCategoryId, selectedSubcategoryId);
 
         const total = mergedRows.length;
         const totalPageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -370,6 +398,7 @@ export function AdminBusinessesPage() {
         limit: 10,
         search,
         status: statusFilter,
+        yashaswini: false,
         categoryId:
           categoryFilter && categoryFilter !== YASHASWINI_FILTER_VALUE
             ? Number(categoryFilter)
@@ -393,16 +422,11 @@ export function AdminBusinessesPage() {
   }, []);
 
   useEffect(() => {
-    attemptedAutoImportRef.current = false;
-
     if (isYashaswiniSegment) {
       setCategoryFilter(YASHASWINI_FILTER_VALUE);
       setSubcategoryFilter("");
       setPage(1);
-    } else if (
-      previousRouteSegment.current.toLowerCase() === "yashaswini" &&
-      categoryFilter === YASHASWINI_FILTER_VALUE
-    ) {
+    } else if (previousRouteSegment.current.toLowerCase() === "yashaswini") {
       setCategoryFilter("");
       setSubcategoryFilter("");
       setPage(1);
@@ -440,15 +464,6 @@ export function AdminBusinessesPage() {
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, minPriceFilter, maxPriceFilter]);
-
-  useEffect(() => {
-    if (watchedCategoryId) {
-      loadSubcategories(Number(watchedCategoryId));
-    } else {
-      setSubcategoryOptions([]);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [watchedCategoryId]);
 
   function openCreate() {
     setEditing(null);
@@ -491,19 +506,20 @@ export function AdminBusinessesPage() {
     });
 
     if (firstCategoryId) {
-      loadSubcategories(firstCategoryId);
+      void loadSubcategories(firstCategoryId, "form");
+    } else {
+      setSubcategoryOptionsLoading(false);
     }
 
     setModalOpen(true);
   }
 
-  async function openEdit(business: Business) {
+  function openEdit(business: Business) {
     setEditing(business);
     setLogoPreview(absoluteImage(business.logo));
     setBannerPreview(absoluteImage(business.banner));
     setRemovedGalleryIds([]);
-
-    await loadSubcategories(business.categoryId);
+    setSubcategoryOptions([]);
 
     reset({
       businessName: business.businessName,
@@ -513,7 +529,7 @@ export function AdminBusinessesPage() {
       productCode: business.productCode || "",
       categoryId: business.categoryId,
       subcategoryId: business.subcategoryId,
-      mobile: business.mobile,
+      mobile: normalizeMobileNumber(business.mobile),
       whatsapp: business.whatsapp || "",
       email: business.email || "",
       website: business.website || "",
@@ -537,6 +553,12 @@ export function AdminBusinessesPage() {
       seoDescription: business.seoDescription || "",
     });
 
+    if (business.categoryId) {
+      void loadSubcategories(business.categoryId, "form");
+    } else {
+      setSubcategoryOptionsLoading(false);
+    }
+
     setModalOpen(true);
   }
 
@@ -555,14 +577,14 @@ export function AdminBusinessesPage() {
     if (values.subcategoryId > 0) {
       formData.append("subcategoryId", String(values.subcategoryId));
     }
-    formData.append("mobile", values.mobile);
+    formData.append("mobile", normalizeMobileNumber(values.mobile));
 
     const optionalTextFields: Array<[string, string]> = [
       ["price", values.price],
       ["priceLabel", values.priceLabel],
       ["productCode", values.productCode],
       ["whatsapp", values.whatsapp],
-      ["email", values.email],
+      ["email", values.email.trim()],
       ["website", values.website],
       ["address", values.address],
       ["area", values.area],
@@ -670,21 +692,6 @@ export function AdminBusinessesPage() {
         }
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {isYashaswiniMode ? (
-              <button
-                type="button"
-                onClick={async () => {
-                  const imported = await importDefaultYashaswiniBusinesses(true);
-                  if (imported) {
-                    await loadData();
-                  }
-                }}
-                disabled={importingDefaults}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#dfe6f4] bg-white px-4 py-2.5 text-sm font-semibold text-[#41527d] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {importingDefaults ? "Importing..." : "Import Starter Listings"}
-              </button>
-            ) : null}
             <button
               type="button"
               onClick={openCreate}
@@ -712,7 +719,7 @@ export function AdminBusinessesPage() {
               >
                 <option value="">All Categories</option>
                 <option value={YASHASWINI_FILTER_VALUE}>Yashaswini Mart</option>
-                {categories.map((category) => (
+                {formCategories.map((category) => (
                   <option key={category.id} value={category.id}>
                     {getCategoryDisplayName(category.name)}
                   </option>
@@ -845,7 +852,11 @@ export function AdminBusinessesPage() {
                       <p className="text-xs text-[#93a0bd]">{business.email || "-"}</p>
                     </td>
                     <td className="px-3 py-3 text-[#62729a]">
-                      {[business.area, business.city].filter(Boolean).join(", ") || business.city}
+                      {business.address ||
+                        [business.area, business.city, business.state, business.pincode]
+                          .filter(Boolean)
+                          .join(", ") ||
+                        business.city}
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex gap-2">
@@ -963,7 +974,7 @@ export function AdminBusinessesPage() {
                     const nextValue = Number(event.target.value);
                     setValue("categoryId", nextValue);
                     setValue("subcategoryId", 0);
-                    loadSubcategories(nextValue);
+                    void loadSubcategories(nextValue, "form");
                   }}
                   className="w-full rounded-xl border border-[#e3e8f3] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#f39a4f]"
                 >
@@ -977,10 +988,11 @@ export function AdminBusinessesPage() {
                 {errors.categoryId ? (
                   <p className="mt-1 text-xs text-red-600">{errors.categoryId.message}</p>
                 ) : null}
-                {isYashaswiniMode && formCategories.length === 0 ? (
+                {formCategories.length === 0 ? (
                   <p className="mt-1 text-xs text-[#8a96b5]">
-                    Add a Yashaswini Mart category first from Category Management, then create
-                    listings here.
+                    {isYashaswiniMode
+                      ? "Add a Yashaswini Mart category first from Category Management, then create listings here."
+                      : "Add a general category first from Category Management, then create listings here."}
                   </p>
                 ) : null}
                 {isYashaswiniMode ? (
@@ -999,18 +1011,30 @@ export function AdminBusinessesPage() {
                     {...register("subcategoryId", {
                       valueAsNumber: true,
                       validate: (value) => {
-                        if (canAutoAssignSubcategory || Number(watchedCategoryId) === 0) {
+                        if (subcategoryOptionsLoading) {
+                          return "Subcategories are still loading";
+                        }
+                        if (
+                          Number(watchedCategoryId) === 0 ||
+                          canAutoAssignSubcategory
+                        ) {
                           return true;
                         }
                         return value > 0 || "Please select a subcategory";
                       },
                     })}
-                    disabled={Number(watchedCategoryId) === 0 || canAutoAssignSubcategory}
+                    disabled={
+                      Number(watchedCategoryId) === 0 ||
+                      subcategoryOptionsLoading ||
+                      canAutoAssignSubcategory
+                    }
                     className="w-full rounded-xl border border-[#e3e8f3] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#f39a4f]"
                   >
                     <option value={0}>
                       {Number(watchedCategoryId) === 0
                         ? "Select category first"
+                        : subcategoryOptionsLoading
+                          ? "Loading subcategories..."
                         : canAutoAssignSubcategory
                           ? "No subcategories available"
                           : "Select subcategory"}
@@ -1045,7 +1069,16 @@ export function AdminBusinessesPage() {
                   Mobile *
                 </label>
                 <input
-                  {...register("mobile", { required: "Mobile number is required" })}
+                  type="tel"
+                  inputMode="numeric"
+                  placeholder="10-digit mobile number"
+                  {...register("mobile", {
+                    required: "Mobile number is required",
+                    setValueAs: normalizeMobileNumber,
+                    validate: (value) =>
+                      /^\d{10}$/.test(normalizeMobileNumber(value)) ||
+                      "Mobile number must be exactly 10 digits",
+                  })}
                   className="w-full rounded-xl border border-[#e3e8f3] px-3 py-2.5 text-sm outline-none focus:border-[#f39a4f]"
                 />
                 {errors.mobile ? (
@@ -1065,9 +1098,17 @@ export function AdminBusinessesPage() {
                 <label className="mb-1.5 block text-sm font-semibold text-[#3f4c74]">Email</label>
                 <input
                   type="email"
-                  {...register("email")}
+                  autoComplete="email"
+                  {...register("email", {
+                    setValueAs: (value) => String(value || "").trim(),
+                    validate: (value) =>
+                      isValidBusinessEmail(value) || "Enter a valid email address",
+                  })}
                   className="w-full rounded-xl border border-[#e3e8f3] px-3 py-2.5 text-sm outline-none focus:border-[#f39a4f]"
                 />
+                {errors.email ? (
+                  <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>
+                ) : null}
               </div>
               <div>
                 <label className="mb-1.5 block text-sm font-semibold text-[#3f4c74]">
@@ -1406,7 +1447,7 @@ export function AdminBusinessesPage() {
             </button>
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || subcategoryOptionsLoading}
               className="rounded-xl bg-gradient-to-r from-[#f28a32] to-[#ffb16a] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSubmitting ? "Saving..." : editing ? "Update Business" : "Create Business"}

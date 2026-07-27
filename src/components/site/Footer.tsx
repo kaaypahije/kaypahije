@@ -70,7 +70,7 @@ export function Footer() {
                 <MapPin className="h-3.5 w-3.5 text-accent" /> Parbhani, Maharashtra, India
               </p>
               <p className="flex items-center gap-2 leading-6">
-                <Phone className="h-3.5 w-3.5 text-accent" /> +91 8763900900, +91 9021414114
+                <Phone className="h-3.5 w-3.5 text-accent" /> +91 9021414114
               </p>
               <p className="flex items-center gap-2 leading-6">
                 <Mail className="h-3.5 w-3.5 text-accent" /> kaaypahije@gmail.com

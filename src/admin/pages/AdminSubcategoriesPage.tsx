@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Plus, Pencil, Trash2, ImageIcon } from "lucide-react";
+import { ImageIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import type { Category, Subcategory } from "@/types/directory";
 import {
@@ -16,7 +16,6 @@ import { SectionCard } from "@/admin/components/SectionCard";
 import { TableToolbar } from "@/admin/components/TableToolbar";
 import { PaginationControls } from "@/admin/components/PaginationControls";
 import { AdminModal } from "@/admin/components/AdminModal";
-import { getCategoryDisplayName, sortByPreferredCategoryOrder } from "@/data/businesses";
 
 type SubcategoryFormValues = {
   categoryId: number;
@@ -49,6 +48,7 @@ export function AdminSubcategoriesPage() {
   const [rows, setRows] = useState<Subcategory[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -56,7 +56,7 @@ export function AdminSubcategoriesPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Subcategory | null>(null);
-  const [currentImagePreview, setCurrentImagePreview] = useState<string>("");
+  const [currentImagePreview, setCurrentImagePreview] = useState("");
 
   const {
     register,
@@ -92,14 +92,38 @@ export function AdminSubcategoriesPage() {
     };
   }, [uploadPreview]);
 
-  async function loadCategories() {
-    try {
-      const response = await fetchCategories({ page: 1, limit: 200, status: "active" });
-      setCategories(sortByPreferredCategoryOrder(response.data, (category) => category.name));
-    } catch (_error) {
-      toast.error("Unable to load categories");
+  useEffect(() => {
+    let active = true;
+
+    async function loadCategoriesData() {
+      try {
+        setCategoriesLoading(true);
+        const response = await fetchCategories({ page: 1, limit: 300 });
+        if (!active) {
+          return;
+        }
+
+        const sorted = [...response.data].sort((left, right) => left.name.localeCompare(right.name));
+        setCategories(sorted);
+      } catch (error) {
+        if (active) {
+          const message = error instanceof Error ? error.message : "Failed to load categories";
+          toast.error(message);
+          setCategories([]);
+        }
+      } finally {
+        if (active) {
+          setCategoriesLoading(false);
+        }
+      }
     }
-  }
+
+    loadCategoriesData();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function loadData() {
     try {
@@ -111,6 +135,7 @@ export function AdminSubcategoriesPage() {
         status: statusFilter,
         categoryId: categoryFilter ? Number(categoryFilter) : undefined,
       });
+
       setRows(response.data);
       setTotalPages(response.pagination.totalPages || 1);
     } catch (error) {
@@ -122,25 +147,26 @@ export function AdminSubcategoriesPage() {
   }
 
   useEffect(() => {
-    loadCategories();
-  }, []);
-
-  useEffect(() => {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, statusFilter, categoryFilter]);
 
   useEffect(() => {
-    const timer = setTimeout(() => {
+    const timer = window.setTimeout(() => {
       setPage(1);
       loadData();
     }, 350);
 
-    return () => clearTimeout(timer);
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
   function openCreate() {
+    if (categories.length === 0) {
+      toast.error("Create at least one category before adding subcategories");
+      return;
+    }
+
     setEditing(null);
     setCurrentImagePreview("");
     reset({
@@ -207,18 +233,20 @@ export function AdminSubcategoriesPage() {
     }
   }
 
-  async function onDelete(id: number) {
+  async function onDelete(subcategory: Subcategory) {
     if (!token) {
       return;
     }
 
-    const ok = window.confirm("Delete this subcategory?");
+    const ok = window.confirm(
+      `Delete "${subcategory.name}"? This only works when no businesses use this subcategory.`,
+    );
     if (!ok) {
       return;
     }
 
     try {
-      await deleteSubcategory(token, id);
+      await deleteSubcategory(token, subcategory.id);
       toast.success("Subcategory deleted");
       await loadData();
     } catch (error) {
@@ -231,12 +259,13 @@ export function AdminSubcategoriesPage() {
     <>
       <SectionCard
         title="Subcategory Management"
-        subtitle="Manage subcategories under each parent category"
+        subtitle="Create, edit, and organize subcategories under each category"
         action={
           <button
             type="button"
             onClick={openCreate}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#f28a32] to-[#ffb16a] px-4 py-2.5 text-sm font-semibold text-white shadow-sm"
+            disabled={categoriesLoading}
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#f28a32] to-[#ffb16a] px-4 py-2.5 text-sm font-semibold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Plus className="h-4 w-4" /> Add Subcategory
           </button>
@@ -246,7 +275,7 @@ export function AdminSubcategoriesPage() {
           search={search}
           onSearch={setSearch}
           right={
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <select
                 value={categoryFilter}
                 onChange={(event) => {
@@ -258,11 +287,10 @@ export function AdminSubcategoriesPage() {
                 <option value="">All Categories</option>
                 {categories.map((category) => (
                   <option key={category.id} value={category.id}>
-                    {getCategoryDisplayName(category.name)}
+                    {category.name}
                   </option>
                 ))}
               </select>
-
               <select
                 value={statusFilter}
                 onChange={(event) => {
@@ -283,7 +311,7 @@ export function AdminSubcategoriesPage() {
           <table className="min-w-full text-left text-sm">
             <thead>
               <tr className="border-b border-[#edf0f7] text-[#7584a9]">
-                <th className="px-3 py-3 font-semibold">Icon</th>
+                <th className="px-3 py-3 font-semibold">Image</th>
                 <th className="px-3 py-3 font-semibold">Subcategory</th>
                 <th className="px-3 py-3 font-semibold">Category</th>
                 <th className="px-3 py-3 font-semibold">Slug</th>
@@ -323,9 +351,7 @@ export function AdminSubcategoriesPage() {
                     </td>
                     <td className="px-3 py-3 font-semibold text-[#22315a]">{subcategory.name}</td>
                     <td className="px-3 py-3 text-[#62729a]">
-                      {subcategory.category?.name
-                        ? getCategoryDisplayName(subcategory.category.name)
-                        : "-"}
+                      {subcategory.category?.name || "Unknown category"}
                     </td>
                     <td className="px-3 py-3 text-[#62729a]">/{subcategory.slug}</td>
                     <td className="px-3 py-3">
@@ -339,9 +365,7 @@ export function AdminSubcategoriesPage() {
                         {subcategory.status}
                       </span>
                     </td>
-                    <td className="px-3 py-3 text-[#6f7da0]">
-                      {formatDate(subcategory.createdAt)}
-                    </td>
+                    <td className="px-3 py-3 text-[#6f7da0]">{formatDate(subcategory.createdAt)}</td>
                     <td className="px-3 py-3">
                       <div className="flex justify-end gap-2">
                         <button
@@ -353,7 +377,7 @@ export function AdminSubcategoriesPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => onDelete(subcategory.id)}
+                          onClick={() => onDelete(subcategory)}
                           className="rounded-lg border border-[#f0d5d5] p-2 text-rose-600 hover:bg-rose-50"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -382,17 +406,14 @@ export function AdminSubcategoriesPage() {
               {...register("categoryId", {
                 required: "Category is required",
                 valueAsNumber: true,
-                min: {
-                  value: 1,
-                  message: "Please select a category",
-                },
+                validate: (value) => value > 0 || "Select a category",
               })}
               className="w-full rounded-xl border border-[#e3e8f3] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#f39a4f]"
             >
               <option value={0}>Select category</option>
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
-                  {getCategoryDisplayName(category.name)}
+                  {category.name}
                 </option>
               ))}
             </select>
@@ -407,11 +428,10 @@ export function AdminSubcategoriesPage() {
             </label>
             <input
               {...register("name", { required: "Subcategory name is required" })}
+              placeholder="e.g. Fine Dining"
               className="w-full rounded-xl border border-[#e3e8f3] px-3 py-2.5 text-sm outline-none focus:border-[#f39a4f]"
             />
-            {errors.name ? (
-              <p className="mt-1 text-xs text-red-600">{errors.name.message}</p>
-            ) : null}
+            {errors.name ? <p className="mt-1 text-xs text-red-600">{errors.name.message}</p> : null}
           </div>
 
           <div>
@@ -445,7 +465,7 @@ export function AdminSubcategoriesPage() {
 
           <div className="md:col-span-2">
             <label className="mb-1.5 block text-sm font-semibold text-[#3f4c74]">
-              Subcategory Icon
+              Subcategory Image
             </label>
             <input
               type="file"

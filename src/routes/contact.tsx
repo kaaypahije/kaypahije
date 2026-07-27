@@ -8,7 +8,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { mergeSiteContent } from "@/data/siteContent";
-import { getCategoryDisplayName, sortByPreferredCategoryOrder } from "@/data/businesses";
+import {
+  getBrowsableCategories,
+  getCategoryDisplayName,
+  mapApiCategoryToSite,
+} from "@/data/businesses";
 import { fetchCategories, fetchSiteContent } from "@/services/api";
 
 const iconMap = {
@@ -40,11 +44,10 @@ export function ContactPage() {
         const merged = mergeSiteContent(siteContentResponse.data).contactContent;
         setContent(merged);
 
-        const categoryNames = sortByPreferredCategoryOrder(
-          categoryResponse.data,
-          (category) => category.name,
-        ).map((category) => category.name);
-        setCategoryOptions(categoryNames.length > 0 ? categoryNames : merged.categorySuggestions);
+        const browsableCategories = getBrowsableCategories(
+          categoryResponse.data.map((category, index) => mapApiCategoryToSite(category, index)),
+        );
+        setCategoryOptions(browsableCategories.map((category) => category.name));
       } catch (_error) {
         if (active) {
           const merged = mergeSiteContent(null).contactContent;

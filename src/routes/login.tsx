@@ -18,7 +18,7 @@ export function LoginPage() {
         />
         <div className="relative">
           <Link to="/" className="inline-flex items-center gap-2 rounded-2xl bg-white p-3">
-            <img src={logo} alt="" width={90} height={60} decoding="async" className="h-10" />
+            <img src={logo} alt="Kay Pahije" width={90} height={60} decoding="async" className="h-10" />
           </Link>
           <h1 className="mt-10 text-4xl xl:text-5xl font-extrabold leading-tight">
             Find what your city has to offer.
@@ -33,7 +33,7 @@ export function LoginPage() {
       <div className="flex items-center justify-center p-6 md:p-12 bg-background">
         <div className="w-full max-w-md">
           <Link to="/" className="lg:hidden inline-flex items-center gap-2 mb-8">
-            <img src={logo} alt="" width={90} height={60} decoding="async" className="h-10" />
+            <img src={logo} alt="Kay Pahije" width={90} height={60} decoding="async" className="h-10" />
           </Link>
           <div className="flex gap-1 rounded-full bg-secondary p-1 mb-6">
             <button

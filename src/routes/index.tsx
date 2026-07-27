@@ -1,16 +1,17 @@
 import { Link } from "react-router-dom";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { BadgeCheck, MapPin, Search, TrendingUp, Users } from "lucide-react";
 import { DeferredSection } from "@/components/site/DeferredSection";
-import { defaultHeroSlides } from "@/data/hero";
+import { defaultHeroSlides, mergeHeroSettings } from "@/data/hero";
+import { mergeSiteContent } from "@/data/siteContent";
+import { fetchHeroSettings, fetchSiteContent } from "@/services/api";
+import type { HeroSettings } from "@/types/directory";
 
 const HomeDiscoverySections = lazy(() =>
   import("@/components/site/HomeDiscoverySections").then((module) => ({
     default: module.HomeDiscoverySections,
   })),
 );
-
-const cities = ["Parbhani"];
 
 const trendingSearches = [
   "AC Repair",
@@ -35,10 +36,67 @@ function listingsUrl(params: { q?: string; city?: string }) {
 }
 
 export function HomePage() {
-  const [city, setCity] = useState("Parbhani");
+  const [city, setCity] = useState("");
   const [query, setQuery] = useState("");
+  const [cityOptions, setCityOptions] = useState(() => mergeSiteContent(null).homeContent.cityOptions);
+  const [heroSettings, setHeroSettings] = useState<HeroSettings | null | undefined>(undefined);
   const [loadDiscoverySections, setLoadDiscoverySections] = useState(false);
-  const heroBanner = defaultHeroSlides[1];
+  const heroSlides =
+    heroSettings && heroSettings !== null ? mergeHeroSettings(heroSettings).slides : defaultHeroSlides;
+  const heroBanner =
+    heroSettings === undefined
+      ? defaultHeroSlides[1]
+      : heroSettings?.heroBannerPrimary
+      ? heroSlides[0]
+      : heroSettings?.heroBannerSecondary
+        ? heroSlides[1]
+        : null;
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadCityOptions() {
+      try {
+        const response = await fetchSiteContent();
+        if (active) {
+          setCityOptions(mergeSiteContent(response.data).homeContent.cityOptions);
+        }
+      } catch (_error) {
+        if (active) {
+          setCityOptions(mergeSiteContent(null).homeContent.cityOptions);
+        }
+      }
+    }
+
+    loadCityOptions();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadHeroSettings() {
+      try {
+        const response = await fetchHeroSettings();
+        if (active) {
+          setHeroSettings(response.data);
+        }
+      } catch (_error) {
+        if (active) {
+          setHeroSettings(null);
+        }
+      }
+    }
+
+    loadHeroSettings();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <>
@@ -51,17 +109,23 @@ export function HomePage() {
           }}
         />
         <div className="relative mx-auto max-w-[120rem] px-0 pb-8">
-          <div
-            className="relative min-h-[72vh] w-full animate-fade-up overflow-hidden bg-cover bg-center bg-no-repeat shadow-soft md:min-h-[78vh]"
-            role="img"
-            aria-label={heroBanner.headingTop}
-            style={{ backgroundImage: `url(${heroBanner.heroImage})` }}
-          >
-            <div className="absolute inset-0 bg-gradient-to-b from-black/0 via-black/0 to-[#1e2b6f]/10" />
+          <div className="relative w-full animate-fade-up overflow-hidden bg-white shadow-soft">
+            {heroBanner ? (
+              <>
+                <img
+                  src={heroBanner.heroImage}
+                  alt={heroBanner.headingTop}
+                  className="block h-auto w-full"
+                />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/0 via-black/0 to-[#1e2b6f]/10" />
+              </>
+            ) : (
+              <div aria-hidden="true" className="aspect-[16/9] w-full bg-white" />
+            )}
           </div>
 
           <div
-            className="mx-auto -mt-8 max-w-4xl animate-fade-up px-4 md:px-6"
+            className="mx-auto mt-5 max-w-4xl animate-fade-up px-4 md:mt-7 md:px-6"
             style={{ animationDelay: "100ms" }}
           >
             <div className="rounded-3xl glass shadow-glow p-2 md:p-3 flex flex-col md:flex-row gap-2">
@@ -72,8 +136,11 @@ export function HomePage() {
                   onChange={(e) => setCity(e.target.value)}
                   className="bg-transparent text-foreground font-medium text-sm focus:outline-none w-full"
                 >
-                  {cities.map((c) => (
-                    <option key={c}>{c}</option>
+                  <option value="">All Cities</option>
+                  {cityOptions.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
                   ))}
                 </select>
               </div>

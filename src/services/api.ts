@@ -134,6 +134,7 @@ export interface ListQuery {
   status?: string;
   featured?: string;
   trending?: string;
+  yashaswini?: string | boolean;
   categoryId?: number;
   subcategoryId?: number;
   city?: string;
@@ -249,10 +250,20 @@ export function fetchBusinessesBySubcategory(subcategoryId: number, limit = 24) 
   );
 }
 
-export function fetchFeaturedBusinesses(limit = 20) {
+export function fetchFeaturedBusinesses(limit = 20, yashaswini: boolean = false) {
   return request<{ success: boolean; data: Business[] }>(
-    `/api/businesses/featured${buildQuery({ limit })}`,
+    `/api/businesses/featured${buildQuery({ limit, yashaswini })}`,
   );
+}
+
+export function fetchTrendingBusinesses(limit = 20, yashaswini: boolean = false) {
+  return fetchBusinesses({
+    page: 1,
+    limit,
+    status: "active",
+    trending: "true",
+    yashaswini,
+  });
 }
 
 export function fetchVerifiedBusinesses(limit = 20) {
@@ -288,17 +299,6 @@ export function updateBusiness(token: string, id: number, formData: FormData) {
 export function deleteBusiness(token: string, id: number) {
   return request<{ success: boolean; message: string }>(`/api/businesses/${id}`, {
     method: "DELETE",
-    token,
-  });
-}
-
-export function seedYashaswiniDefaults(token: string) {
-  return request<{
-    success: boolean;
-    message: string;
-    data: { created: string[]; skipped: string[] };
-  }>("/api/businesses/seed-yashaswini-defaults", {
-    method: "POST",
     token,
   });
 }

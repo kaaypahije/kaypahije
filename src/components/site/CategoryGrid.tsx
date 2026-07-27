@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import {
   allYashaswiniMartCategoryNames,
+  getBrowsableCategories,
   getCategoryDisplayName,
   mapApiCategoryToSite,
   sortByPreferredCategoryOrder,
@@ -84,7 +85,7 @@ export function CategoryGrid({
         const mapped = sortByPreferredCategoryOrder(response.data, (category) => category.name).map(
           (category, index) => mapApiCategoryToSite(category, index),
         );
-        setCategories(mapped);
+        setCategories(getBrowsableCategories(mapped));
       } catch (_error) {
         if (active) {
           setCategories([]);

@@ -2,7 +2,6 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   ListTree,
-  Layers,
   Building2,
   Store,
   LogOut,
@@ -16,7 +15,7 @@ const navItems = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/categories", label: "Categories", icon: ListTree },
   { to: "/admin/categories?segment=yashaswini", label: "Yashaswini Categories", icon: Store },
-  { to: "/admin/subcategories", label: "Subcategories", icon: Layers },
+  { to: "/admin/subcategories", label: "Subcategories", icon: ListTree },
   { to: "/admin/businesses", label: "Businesses", icon: Building2 },
   { to: "/admin/businesses?segment=yashaswini", label: "Yashaswini Mart", icon: Store },
 ];

@@ -108,10 +108,11 @@ export function AdminCategoriesPage() {
           search,
           status: statusFilter,
           featured: featuredFilter,
+          yashaswini: true,
         });
 
         let filteredRows = response.data
-          .filter((category) => isYashaswiniMartCategoryName(category.name))
+          .filter((category) => isYashaswiniMartCategoryName(category))
           .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
         if (
@@ -130,10 +131,11 @@ export function AdminCategoriesPage() {
             search,
             status: statusFilter,
             featured: featuredFilter,
+            yashaswini: true,
           });
 
           filteredRows = response.data
-            .filter((category) => isYashaswiniMartCategoryName(category.name))
+            .filter((category) => isYashaswiniMartCategoryName(category))
             .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         }
 
@@ -157,6 +159,7 @@ export function AdminCategoriesPage() {
         search,
         status: statusFilter,
         featured: featuredFilter,
+        yashaswini: false,
       });
 
       setRows(response.data);
@@ -260,6 +263,9 @@ export function AdminCategoriesPage() {
     }
     formData.append("featured", String(Boolean(values.featured)));
     formData.append("status", values.status);
+    if (isYashaswiniSegment) {
+      formData.append("yashaswini", "true");
+    }
 
     const imageFile = values.image?.[0];
     if (imageFile) {
@@ -290,7 +296,9 @@ export function AdminCategoriesPage() {
       return;
     }
 
-    const ok = window.confirm("Delete this category?");
+    const ok = window.confirm(
+      "Delete this category? It must not have businesses or subcategories under it.",
+    );
     if (!ok) {
       return;
     }

@@ -15,12 +15,10 @@ import {
 import {
   FolderTree,
   ImageUp,
-  Layers,
   Building2,
   Sparkles,
   BadgeCheck,
   CircleCheckBig,
-  Type,
   Save,
   Trash2,
   Plus,
@@ -42,17 +40,14 @@ import type {
   ContactContentSettings,
   DashboardStats,
   HeroSettings,
-  HomeContentSettings,
   PostBusinessContentSettings,
   SiteContentSettings,
 } from "@/types/directory";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
-import { listToTextareaValue, mergeHeroSettings } from "@/data/hero";
 
 const cardConfig = [
   { key: "totalCategories", label: "Total Categories", icon: FolderTree },
-  { key: "totalSubcategories", label: "Total Subcategories", icon: Layers },
   { key: "totalBusinesses", label: "Total Businesses", icon: Building2 },
   { key: "featuredBusinesses", label: "Featured Businesses", icon: Sparkles },
   { key: "verifiedBusinesses", label: "Verified Businesses", icon: BadgeCheck },
@@ -78,22 +73,13 @@ function resolveImage(path: string | null | undefined) {
     return path;
   }
 
+  if (import.meta.env.DEV && path.startsWith("/uploads")) {
+    return path;
+  }
+
   return buildApiUrl(path);
 }
 
-type HeroContentForm = {
-  heroPrimaryBadge: string;
-  heroPrimaryHeadingTop: string;
-  heroPrimaryHeadingBottom: string;
-  heroPrimaryDescription: string;
-  heroPrimaryPoints: string;
-  heroInfoEyebrow: string;
-  heroInfoTitle: string;
-  heroInfoDescription: string;
-  heroInfoHighlights: string;
-};
-
-type HeroContentField = keyof HeroContentForm;
 type SiteContentState = Required<SiteContentSettings>;
 type ContentSectionKey = "homeContent" | "aboutContent" | "contactContent" | "postBusinessContent";
 type SavingSection = "hero" | ContentSectionKey | null;
@@ -116,23 +102,6 @@ const heroInputClass =
   "mt-1.5 w-full rounded-xl border border-[#dfe6f4] bg-white px-3 py-2.5 text-sm text-[#1f2b52] outline-none transition focus:border-[#f28a32] focus:ring-2 focus:ring-[#f28a32]/15";
 const heroTextareaClass = `${heroInputClass} min-h-24 resize-y leading-6`;
 
-function createHeroContentForm(settings: HeroSettings | null | undefined): HeroContentForm {
-  const { slides, infoCard } = mergeHeroSettings(settings);
-  const [primary] = slides;
-
-  return {
-    heroPrimaryBadge: primary.badge,
-    heroPrimaryHeadingTop: primary.headingTop,
-    heroPrimaryHeadingBottom: primary.headingBottom,
-    heroPrimaryDescription: primary.description,
-    heroPrimaryPoints: listToTextareaValue(primary.points),
-    heroInfoEyebrow: infoCard.eyebrow,
-    heroInfoTitle: infoCard.title,
-    heroInfoDescription: infoCard.description,
-    heroInfoHighlights: listToTextareaValue(infoCard.highlights),
-  };
-}
-
 function createSiteContentState(settings: SiteContentSettings | null | undefined): SiteContentState {
   return mergeSiteContent(settings);
 }
@@ -143,9 +112,6 @@ export function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [heroSettings, setHeroSettings] = useState<HeroSettings | null>(null);
   const [siteContent, setSiteContent] = useState<SiteContentState>(() => createSiteContentState(null));
-  const [heroContentForm, setHeroContentForm] = useState<HeroContentForm>(() =>
-    createHeroContentForm(null),
-  );
   const [savingSection, setSavingSection] = useState<SavingSection>(null);
   const [importingDirectoryData, setImportingDirectoryData] = useState(false);
   const [importingFrontendContent, setImportingFrontendContent] = useState(false);
@@ -220,7 +186,6 @@ export function AdminDashboardPage() {
 
         if (active) {
           setHeroSettings(heroResponse.data);
-          setHeroContentForm(createHeroContentForm(heroResponse.data));
           setSiteContent(createSiteContentState(siteContentResponse.data));
         }
       } catch (error) {
@@ -260,22 +225,12 @@ export function AdminDashboardPage() {
     heroSecondaryPreview || resolveImage(heroSettings?.heroBannerSecondary);
   const { homeContent, aboutContent, contactContent, postBusinessContent } = siteContent;
 
-  function updateHeroContentField(field: HeroContentField, value: string) {
-    setHeroContentForm((current) => ({
-      ...current,
-      [field]: value,
-    }));
-  }
-
   async function handleHeroSettingsSave() {
     if (!token) {
       return;
     }
 
     const formData = new FormData();
-    Object.entries(heroContentForm).forEach(([key, value]) => {
-      formData.append(key, value);
-    });
 
     if (heroBannerPrimaryFile) {
       formData.append("heroBannerPrimary", heroBannerPrimaryFile);
@@ -288,7 +243,6 @@ export function AdminDashboardPage() {
       setSavingSection("hero");
       const response = await updateHeroSettings(token, formData);
       setHeroSettings(response.data);
-      setHeroContentForm(createHeroContentForm(response.data));
       setHeroBannerPrimaryFile(null);
       setHeroBannerSecondaryFile(null);
       if (primaryInputRef.current) {
@@ -297,9 +251,9 @@ export function AdminDashboardPage() {
       if (secondaryInputRef.current) {
         secondaryInputRef.current.value = "";
       }
-      toast.success("Hero section updated");
+      toast.success("Hero banners updated");
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to update hero section";
+      const message = error instanceof Error ? error.message : "Failed to update hero banners";
       toast.error(message);
     } finally {
       setSavingSection(null);
@@ -564,7 +518,7 @@ export function AdminDashboardPage() {
 
       <SectionCard
         title="Homepage Hero Section"
-        subtitle="Update slide 1 text content and both homepage hero banners"
+        subtitle="Update only the homepage hero banners from admin"
         action={
           <button
             type="button"
@@ -573,121 +527,17 @@ export function AdminDashboardPage() {
             className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#f28a32] to-[#ffb16a] px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-70"
           >
             <Save className="h-4 w-4" />
-            {savingSection === "hero" ? "Saving..." : "Save Hero Section"}
+            {savingSection === "hero" ? "Saving..." : "Save Hero Banners"}
           </button>
         }
       >
         <div className="space-y-7">
-          <div className="max-w-3xl space-y-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#1f2b52]">
-              <Type className="h-4 w-4 text-[#e3721a]" />
-              Hero Slide 1 Text
-            </div>
-            <label className="block text-sm font-semibold text-[#425071]">
-              Badge
-              <input
-                value={heroContentForm.heroPrimaryBadge}
-                onChange={(event) => updateHeroContentField("heroPrimaryBadge", event.target.value)}
-                className={heroInputClass}
-              />
-            </label>
-            <label className="block text-sm font-semibold text-[#425071]">
-              Heading line 1
-              <input
-                value={heroContentForm.heroPrimaryHeadingTop}
-                onChange={(event) =>
-                  updateHeroContentField("heroPrimaryHeadingTop", event.target.value)
-                }
-                className={heroInputClass}
-              />
-            </label>
-            <label className="block text-sm font-semibold text-[#425071]">
-              Heading line 2
-              <input
-                value={heroContentForm.heroPrimaryHeadingBottom}
-                onChange={(event) =>
-                  updateHeroContentField("heroPrimaryHeadingBottom", event.target.value)
-                }
-                className={heroInputClass}
-              />
-            </label>
-            <label className="block text-sm font-semibold text-[#425071]">
-              Description
-              <textarea
-                value={heroContentForm.heroPrimaryDescription}
-                onChange={(event) =>
-                  updateHeroContentField("heroPrimaryDescription", event.target.value)
-                }
-                className={heroTextareaClass}
-              />
-            </label>
-            <label className="block text-sm font-semibold text-[#425071]">
-              Points
-              <textarea
-                value={heroContentForm.heroPrimaryPoints}
-                onChange={(event) => updateHeroContentField("heroPrimaryPoints", event.target.value)}
-                className={heroTextareaClass}
-              />
-              <span className="mt-1.5 block text-xs font-medium text-[#7d89a8]">
-                Add one point per line.
-              </span>
-            </label>
-            <p className="rounded-2xl border border-[#edf0f7] bg-[#fafbfd] px-4 py-3 text-sm text-[#6f7da0]">
-              Slide 2 is banner-only on the frontend, so its text fields are hidden here.
-            </p>
-          </div>
+          <p className="rounded-2xl border border-[#edf0f7] bg-[#fafbfd] px-4 py-3 text-sm text-[#6f7da0]">
+            Hero text fields are hidden here. This section now lets you change only the homepage
+            banner images.
+          </p>
 
-          <div className="border-t border-[#edf0f7] pt-6">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#1f2b52]">
-              <Type className="h-4 w-4 text-[#e3721a]" />
-              Hero Info Panel
-            </div>
-            <div className="mt-4 grid gap-4 xl:grid-cols-2">
-              <label className="block text-sm font-semibold text-[#425071]">
-                Eyebrow
-                <input
-                  value={heroContentForm.heroInfoEyebrow}
-                  onChange={(event) =>
-                    updateHeroContentField("heroInfoEyebrow", event.target.value)
-                  }
-                  className={heroInputClass}
-                />
-              </label>
-              <label className="block text-sm font-semibold text-[#425071]">
-                Title
-                <input
-                  value={heroContentForm.heroInfoTitle}
-                  onChange={(event) => updateHeroContentField("heroInfoTitle", event.target.value)}
-                  className={heroInputClass}
-                />
-              </label>
-              <label className="block text-sm font-semibold text-[#425071] xl:col-span-2">
-                Description
-                <textarea
-                  value={heroContentForm.heroInfoDescription}
-                  onChange={(event) =>
-                    updateHeroContentField("heroInfoDescription", event.target.value)
-                  }
-                  className={heroTextareaClass}
-                />
-              </label>
-              <label className="block text-sm font-semibold text-[#425071] xl:col-span-2">
-                Highlights
-                <textarea
-                  value={heroContentForm.heroInfoHighlights}
-                  onChange={(event) =>
-                    updateHeroContentField("heroInfoHighlights", event.target.value)
-                  }
-                  className={heroTextareaClass}
-                />
-                <span className="mt-1.5 block text-xs font-medium text-[#7d89a8]">
-                  Add one highlight per line.
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <div className="grid gap-5 border-t border-[#edf0f7] pt-6 lg:grid-cols-2">
+          <div className="grid gap-5 pt-1 lg:grid-cols-2">
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#1f2b52]">
                 <ImageUp className="h-4 w-4 text-[#e3721a]" />
@@ -812,7 +662,7 @@ export function AdminDashboardPage() {
 
       <SectionCard
         title="Frontend Directory Import"
-        subtitle="Create the built-in categories, subcategories, and listings inside the database"
+        subtitle="Create the built-in categories and listings inside the database"
         action={
           <button
             type="button"
@@ -828,7 +678,7 @@ export function AdminDashboardPage() {
         <div className="space-y-2 text-sm text-[#6d7c9f]">
           <p>
             Use this to sync all built-in frontend directory data into MySQL, including categories,
-            subcategories, legacy listings, and Yashaswini Mart defaults.
+            legacy listings, and Yashaswini Mart defaults.
           </p>
           <p>Safe to run multiple times. Existing rows are reused and only missing defaults are added.</p>
         </div>
@@ -836,7 +686,7 @@ export function AdminDashboardPage() {
 
       <SectionCard
         title="Homepage Content"
-        subtitle="Edit search chips, counters, trust cards, testimonials, and radio CTA"
+        subtitle="Edit city dropdown options, search chips, counters, trust cards, testimonials, and radio CTA"
         action={
           <button
             type="button"
@@ -891,6 +741,45 @@ export function AdminDashboardPage() {
                 className={heroTextareaClass}
               />
             </label>
+          </div>
+
+          <div className="rounded-2xl border border-[#edf0f7] p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-[#1f2b52]">City Dropdown Options</p>
+                <p className="text-xs text-[#7d89a8]">
+                  These cities appear in the homepage, business listings, and post-business forms.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => addStringListItem("homeContent", "cityOptions")}
+                className="inline-flex items-center gap-2 rounded-xl border border-[#dde4f2] px-3 py-2 text-sm font-semibold text-[#4f5f87]"
+              >
+                <Plus className="h-4 w-4" /> Add City
+              </button>
+            </div>
+            <div className="mt-4 space-y-3">
+              {homeContent.cityOptions.map((item, index) => (
+                <div key={`city-${index}`} className="flex gap-3">
+                  <input
+                    value={item}
+                    onChange={(event) =>
+                      updateStringListItem("homeContent", "cityOptions", index, event.target.value)
+                    }
+                    placeholder="Parbhani"
+                    className={`${heroInputClass} mt-0`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeStringListItem("homeContent", "cityOptions", index)}
+                    className="mt-0 inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[#f3d6d6] text-[#c45050]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="rounded-2xl border border-[#edf0f7] p-5">
@@ -1680,7 +1569,10 @@ export function AdminDashboardPage() {
                   </td>
                   <td className="px-3 py-3 text-[#4f5e83]">{business.category?.name || "-"}</td>
                   <td className="px-3 py-3 text-[#4f5e83]">
-                    {[business.area, business.city].filter(Boolean).join(", ")}
+                    {business.address ||
+                      [business.area, business.city, business.state, business.pincode]
+                        .filter(Boolean)
+                        .join(", ")}
                   </td>
                   <td className="px-3 py-3">
                     <span

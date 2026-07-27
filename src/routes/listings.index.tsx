@@ -3,18 +3,24 @@ import { useSearchParams } from "react-router-dom";
 import { Search, MapPin, SlidersHorizontal } from "lucide-react";
 import { BusinessCard } from "@/components/site/BusinessCard";
 import {
-  cities,
+  getBrowsableCategories,
   getCategoryDisplayName,
-  legacyBusinesses,
+  normalizePlaceName,
   mapApiBusinessToSite,
   mapApiCategoryToSite,
-  mergeWithLegacyYashaswiniBusinesses,
+  mapApiSubcategoryToSite,
   sortByPreferredCategoryOrder,
   type Business,
   type SiteCategory,
+  type SiteSubcategory,
 } from "@/data/businesses";
-import { fetchBusinesses, fetchCategories, fetchSubcategories } from "@/services/api";
-import type { Subcategory } from "@/types/directory";
+import { mergeSiteContent } from "@/data/siteContent";
+import {
+  fetchBusinesses,
+  fetchCategories,
+  fetchSiteContent,
+  fetchSubcategoriesByCategory,
+} from "@/services/api";
 
 function slugifyText(value: string) {
   return value
@@ -25,24 +31,8 @@ function slugifyText(value: string) {
 }
 
 function normalizeCity(value: string | null) {
-  return value === "Parbhani" ? value : "Parbhani";
-}
-
-function mergeUniqueBusinesses(primary: Business[], fallback: Business[]) {
-  const merged = [...primary];
-  const existing = new Set(
-    primary.map((business) => `${business.slug || business.id}`.toLowerCase()),
-  );
-
-  for (const business of fallback) {
-    const key = `${business.slug || business.id}`.toLowerCase();
-    if (!existing.has(key)) {
-      merged.push(business);
-      existing.add(key);
-    }
-  }
-
-  return merged;
+  const normalized = normalizePlaceName(value);
+  return normalized && normalized.toLowerCase() !== "all cities" ? normalized : "";
 }
 
 export function ListingsPage() {
@@ -51,13 +41,14 @@ export function ListingsPage() {
   const [city, setCity] = useState(normalizeCity(searchParams.get("city")));
   const [category, setCategory] = useState(searchParams.get("category") ?? "");
   const [subcategory, setSubcategory] = useState(searchParams.get("subcategory") ?? "");
-  const [subcategoryIdParam, setSubcategoryIdParam] = useState(
-    searchParams.get("subcategoryId") ?? "",
-  );
   const [showFilters, setShowFilters] = useState(false);
+  const [cityOptions, setCityOptions] = useState(
+    () => mergeSiteContent(null).homeContent.cityOptions,
+  );
   const [categories, setCategories] = useState<SiteCategory[]>([]);
+  const [subcategories, setSubcategories] = useState<SiteSubcategory[]>([]);
   const [categoriesLoaded, setCategoriesLoaded] = useState(false);
-  const [subcategories, setSubcategories] = useState<Subcategory[]>([]);
+  const [subcategoriesLoading, setSubcategoriesLoading] = useState(false);
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -66,8 +57,30 @@ export function ListingsPage() {
     setCity(normalizeCity(searchParams.get("city")));
     setCategory(searchParams.get("category") ?? "");
     setSubcategory(searchParams.get("subcategory") ?? "");
-    setSubcategoryIdParam(searchParams.get("subcategoryId") ?? "");
   }, [searchParams]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadCityOptions() {
+      try {
+        const response = await fetchSiteContent();
+        if (active) {
+          setCityOptions(mergeSiteContent(response.data).homeContent.cityOptions);
+        }
+      } catch (_error) {
+        if (active) {
+          setCityOptions(mergeSiteContent(null).homeContent.cityOptions);
+        }
+      }
+    }
+
+    loadCityOptions();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -78,10 +91,12 @@ export function ListingsPage() {
         if (!active) {
           return;
         }
-        const mapped = sortByPreferredCategoryOrder(response.data, (item) => item.name).map(
-          (item, index) => mapApiCategoryToSite(item, index),
+        const browsableCategories = getBrowsableCategories(
+          sortByPreferredCategoryOrder(response.data, (item) => item.name).map((item, index) =>
+            mapApiCategoryToSite(item, index),
+          ),
         );
-        setCategories(mapped);
+        setCategories(browsableCategories);
       } catch (_error) {
         if (active) {
           setCategories([]);
@@ -113,35 +128,54 @@ export function ListingsPage() {
     );
   }, [categories, category]);
 
+  const availableCityOptions = useMemo(() => {
+    const values = new Map<string, string>();
+
+    for (const option of cityOptions) {
+      const normalized = normalizePlaceName(option);
+      if (!normalized || normalized.toLowerCase() === "all cities") {
+        continue;
+      }
+      values.set(normalized.toLowerCase(), normalized);
+    }
+
+    if (city) {
+      const normalized = normalizePlaceName(city);
+      if (normalized && normalized.toLowerCase() !== "all cities") {
+        values.set(normalized.toLowerCase(), normalized);
+      }
+    }
+
+    return Array.from(values.values());
+  }, [city, cityOptions]);
+
   useEffect(() => {
-    if (!categoriesLoaded) {
+    if (!selectedCategory) {
+      setSubcategories([]);
+      setSubcategoriesLoading(false);
       return;
     }
 
+    const currentSelectedCategory = selectedCategory;
     let active = true;
 
     async function loadSubcategories() {
-      if (!selectedCategory?.id) {
-        setSubcategories([]);
-        return;
-      }
-
       try {
-        const response = await fetchSubcategories({
-          page: 1,
-          limit: 300,
-          status: "active",
-          categoryId: selectedCategory.id,
-        });
-
+        setSubcategoriesLoading(true);
+        const response = await fetchSubcategoriesByCategory(currentSelectedCategory.id);
         if (!active) {
           return;
         }
 
-        setSubcategories(response.data);
+        const mapped = response.data.map(mapApiSubcategoryToSite);
+        setSubcategories(mapped);
       } catch (_error) {
         if (active) {
           setSubcategories([]);
+        }
+      } finally {
+        if (active) {
+          setSubcategoriesLoading(false);
         }
       }
     }
@@ -151,7 +185,21 @@ export function ListingsPage() {
     return () => {
       active = false;
     };
-  }, [categoriesLoaded, selectedCategory?.id]);
+  }, [selectedCategory]);
+
+  const selectedSubcategory = useMemo(() => {
+    const lowered = subcategory.trim().toLowerCase();
+    if (!lowered) {
+      return null;
+    }
+
+    return (
+      subcategories.find(
+        (item) => item.slug.toLowerCase() === lowered || item.name.toLowerCase() === lowered,
+      ) || null
+    );
+  }, [subcategories, subcategory]);
+  const selectedSubcategoryId = selectedSubcategory?.id;
 
   useEffect(() => {
     if (!categoriesLoaded) {
@@ -163,22 +211,8 @@ export function ListingsPage() {
     async function loadBusinesses() {
       try {
         setLoading(true);
-
-        const normalizedSubcategory = subcategory.trim().toLowerCase();
-        const rawSubcategoryId = Number(subcategoryIdParam);
-        const hasNumericSubcategoryId = Number.isInteger(rawSubcategoryId) && rawSubcategoryId > 0;
-
-        let selectedSubcategoryId: number | undefined;
-        if (hasNumericSubcategoryId) {
-          selectedSubcategoryId = rawSubcategoryId;
-        } else if (normalizedSubcategory) {
-          const matched = subcategories.find(
-            (item) =>
-              item.slug.toLowerCase() === normalizedSubcategory ||
-              item.name.toLowerCase() === normalizedSubcategory,
-          );
-          selectedSubcategoryId = matched?.id;
-        }
+        const subcategoryId =
+          selectedSubcategoryId && selectedSubcategoryId > 0 ? selectedSubcategoryId : undefined;
 
         const response = await fetchBusinesses({
           page: 1,
@@ -186,19 +220,18 @@ export function ListingsPage() {
           status: "active",
           search: q,
           categoryId: selectedCategory?.id,
-          subcategoryId: selectedSubcategoryId,
+          subcategoryId,
+          yashaswini: false,
         });
 
         if (!active) {
           return;
         }
 
-        const apiBusinesses = response.data.map(mapApiBusinessToSite);
-        const fallbackBusinesses = mergeWithLegacyYashaswiniBusinesses(legacyBusinesses);
-        setBusinesses(mergeUniqueBusinesses(apiBusinesses, fallbackBusinesses));
+        setBusinesses(response.data.map(mapApiBusinessToSite));
       } catch (_error) {
         if (active) {
-          setBusinesses(mergeWithLegacyYashaswiniBusinesses(legacyBusinesses));
+          setBusinesses([]);
         }
       } finally {
         if (active) {
@@ -212,24 +245,18 @@ export function ListingsPage() {
       active = false;
       clearTimeout(timer);
     };
-  }, [
-    categoriesLoaded,
-    q,
-    city,
-    selectedCategory?.id,
-    subcategory,
-    subcategoryIdParam,
-    subcategories,
-  ]);
+  }, [categoriesLoaded, q, city, selectedCategory?.id, selectedSubcategoryId]);
 
   const filtered = useMemo(() => {
     const normalizedQuery = q.trim().toLowerCase();
     const normalizedCategory = category.trim().toLowerCase();
     const normalizedSubcategory = subcategory.trim().toLowerCase();
-    const rawSubcategoryId = Number(subcategoryIdParam);
-    const hasNumericSubcategoryId = Number.isInteger(rawSubcategoryId) && rawSubcategoryId > 0;
 
-    const matchesFilters = (business: Business, includeSubcategoryFilter: boolean) => {
+    return businesses.filter((business) => {
+      if (business.isYashaswiniMart) {
+        return false;
+      }
+
       if (normalizedQuery) {
         const haystack =
           `${business.name} ${business.description} ${business.category} ${business.tags.join(" ")}`.toLowerCase();
@@ -248,36 +275,25 @@ export function ListingsPage() {
         }
       }
 
-      if (includeSubcategoryFilter && normalizedSubcategory) {
-        if (hasNumericSubcategoryId && business.subcategoryId) {
-          if (business.subcategoryId !== rawSubcategoryId) {
-            return false;
-          }
-        } else {
-          const businessSubcategoryName = (business.subcategory || "").toLowerCase();
-          const businessSubcategorySlug = business.subcategorySlug
-            ? business.subcategorySlug.toLowerCase()
-            : slugifyText(business.subcategory || "");
+      if (normalizedSubcategory) {
+        const businessSubcategorySlug = slugifyText(business.subcategory || "");
+        const businessSubcategoryName = (business.subcategory || "").toLowerCase();
 
-          if (
-            businessSubcategoryName !== normalizedSubcategory &&
-            businessSubcategorySlug !== normalizedSubcategory
-          ) {
-            return false;
-          }
+        if (
+          businessSubcategorySlug !== normalizedSubcategory &&
+          businessSubcategoryName !== normalizedSubcategory
+        ) {
+          return false;
         }
       }
 
+      if (city && normalizePlaceName(business.city) !== normalizePlaceName(city)) {
+        return false;
+      }
+
       return true;
-    };
-
-    const exactMatches = businesses.filter((business) => matchesFilters(business, true));
-    if (exactMatches.length > 0 || (!normalizedSubcategory && !hasNumericSubcategoryId)) {
-      return exactMatches;
-    }
-
-    return businesses.filter((business) => matchesFilters(business, false));
-  }, [businesses, q, city, category, subcategory, subcategoryIdParam]);
+    });
+  }, [businesses, q, city, category, subcategory]);
 
   return (
     <>
@@ -304,7 +320,8 @@ export function ListingsPage() {
                 onChange={(e) => setCity(e.target.value)}
                 className="bg-transparent text-foreground w-full text-sm focus:outline-none"
               >
-                {cities.map((c) => (
+                <option value="">All Cities</option>
+                {availableCityOptions.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -331,7 +348,6 @@ export function ListingsPage() {
                   onClick={() => {
                     setCategory("");
                     setSubcategory("");
-                    setSubcategoryIdParam("");
                   }}
                   className={`w-full text-left rounded-lg px-3 py-1.5 text-sm ${!category ? "bg-accent/10 text-accent font-semibold" : "hover:bg-secondary"}`}
                 >
@@ -348,7 +364,6 @@ export function ListingsPage() {
                       onClick={() => {
                         setCategory(c.slug);
                         setSubcategory("");
-                        setSubcategoryIdParam("");
                       }}
                       className={`w-full text-left rounded-lg px-3 py-1.5 text-sm ${isActive ? "bg-accent/10 text-accent font-semibold" : "hover:bg-secondary"}`}
                     >
@@ -358,6 +373,43 @@ export function ListingsPage() {
                 })}
               </div>
             </div>
+
+            {selectedCategory ? (
+              <div className="rounded-2xl bg-card border border-border p-5">
+                <h3 className="font-bold mb-3">Subcategory</h3>
+                {subcategoriesLoading ? (
+                  <p className="text-sm text-muted-foreground">Loading subcategories...</p>
+                ) : subcategories.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No subcategories available for this category yet.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5 max-h-72 overflow-y-auto">
+                    <button
+                      onClick={() => setSubcategory("")}
+                      className={`w-full text-left rounded-lg px-3 py-1.5 text-sm ${!subcategory ? "bg-accent/10 text-accent font-semibold" : "hover:bg-secondary"}`}
+                    >
+                      All Subcategories
+                    </button>
+                    {subcategories.map((item) => {
+                      const isActive =
+                        subcategory.toLowerCase() === item.slug.toLowerCase() ||
+                        subcategory.toLowerCase() === item.name.toLowerCase();
+
+                      return (
+                        <button
+                          key={`${item.id}-${item.slug}`}
+                          onClick={() => setSubcategory(item.slug)}
+                          className={`w-full text-left rounded-lg px-3 py-1.5 text-sm ${isActive ? "bg-accent/10 text-accent font-semibold" : "hover:bg-secondary"}`}
+                        >
+                          {item.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ) : null}
           </aside>
 
           <div>

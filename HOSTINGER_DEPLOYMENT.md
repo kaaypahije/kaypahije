@@ -24,6 +24,12 @@ If your plan does **not** have Node.js Web Apps, use a **Hostinger VPS** instead
 
 Deploy the frontend and backend as **two separate Hostinger apps**.
 
+If you are updating an existing live site, keep the current database intact.
+Do **not** re-import any full MySQL dump. The app bootstrap only adds missing
+schema pieces and does not wipe existing records.
+
+For a step-by-step safe update checklist, see `deploy/hostinger/LIVE_UPDATE.md`.
+
 ## Files ready to upload
 
 Run this from the project root:
@@ -111,7 +117,7 @@ Point a subdomain such as `api.yourdomain.com` to this backend app.
 
 Note: the backend skips database bootstrap when `NODE_ENV=production`, which is the right mode for Hostinger. The database should already exist in hPanel before you start the app.
 
-## 3. Create the database
+## 3. Create the database for a new install
 
 In Hostinger hPanel:
 
@@ -119,6 +125,9 @@ In Hostinger hPanel:
 2. Create a MySQL database
 3. Create a MySQL user
 4. Copy the host, database name, username, and password into the backend environment variables
+
+If the site already has live data, skip this step unless you are creating a brand-new
+database. Re-importing a full dump will replace tables and can erase admin content.
 
 After deployment, test:
 

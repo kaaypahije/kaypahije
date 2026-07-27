@@ -7,6 +7,7 @@ import type {
 } from "@/types/directory";
 
 export const defaultHomeContent: HomeContentSettings = {
+  cityOptions: ["Parbhani"],
   trendingSearches: [
     "AC Repair",
     "Birthday Cakes",
@@ -66,7 +67,7 @@ export const defaultHomeContent: HomeContentSettings = {
   categorySection: {
     eyebrow: "Explore",
     title: "Browse by Category",
-    subtitle: "Pick a category to open its subcategories, then browse the matching business cards.",
+    subtitle: "Pick a category and browse the matching business cards.",
     buttonLabel: "Explore More",
   },
   yashaswiniSection: {
@@ -136,7 +137,7 @@ export const defaultContactContent: ContactContentSettings = {
   title: "Let's talk.",
   description: "We'd love to hear from you - drop a message and we'll reply within 24 hours.",
   infoCards: [
-    { icon: "Phone", title: "Phone", description: "+91 8763900900, +91 9021414114" },
+    { icon: "Phone", title: "Phone", description: "+91 9021414114" },
     { icon: "Mail", title: "Email", description: "kaaypahije@gmail.com" },
     { icon: "MapPin", title: "Office", description: "Parbhani, Maharashtra, India" },
   ],
@@ -147,8 +148,6 @@ export const defaultContactContent: ContactContentSettings = {
     "Education",
     "Construction services",
     "Vivah Services",
-    "Beauty parlour",
-    "Home services",
     "Travel & Tourism",
     "Gym & Fitness",
     "Electronics",

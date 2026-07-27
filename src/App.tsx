@@ -63,14 +63,14 @@ const AdminCategoriesPage = lazy(() =>
     default: module.AdminCategoriesPage,
   })),
 );
-const AdminSubcategoriesPage = lazy(() =>
-  import("@/admin/pages/AdminSubcategoriesPage").then((module) => ({
-    default: module.AdminSubcategoriesPage,
-  })),
-);
 const AdminBusinessesPage = lazy(() =>
   import("@/admin/pages/AdminBusinessesPage").then((module) => ({
     default: module.AdminBusinessesPage,
+  })),
+);
+const AdminSubcategoriesPage = lazy(() =>
+  import("@/admin/pages/AdminSubcategoriesPage").then((module) => ({
+    default: module.AdminSubcategoriesPage,
   })),
 );
 

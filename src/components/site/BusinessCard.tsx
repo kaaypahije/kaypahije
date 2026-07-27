@@ -4,7 +4,6 @@ import {
   businessImage,
   defaultBusinessImageFor,
   fallbackBusinessImage,
-  isYashaswiniMartCategoryName,
   normalizeCardPriceText,
   type Business,
 } from "@/data/businesses";
@@ -65,7 +64,7 @@ export function BusinessCard({ b, index = 0 }: { b: Business; index?: number }) 
           <MapPin className="h-3.5 w-3.5 mt-0.5 shrink-0 text-accent" /> {b.address}
         </p>
 
-        {isYashaswiniMartCategoryName(b.category) ? (
+        {b.isYashaswiniMart ? (
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-[#ffd8b0] bg-[#fff6ec] px-3 py-1 text-sm font-semibold text-[#c96a00]">
               <IndianRupee className="h-3.5 w-3.5" />

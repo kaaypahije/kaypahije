@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+
+Disallow: /login
+Disallow: /admin
+Disallow: /admin/login
+Disallow: /kaypahije_user_admin
+
+Sitemap: https://kaypahije.com/sitemap.xml

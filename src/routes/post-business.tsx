@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
-import { cities, getCategoryDisplayName, sortByPreferredCategoryOrder } from "@/data/businesses";
+import {
+  getBrowsableCategories,
+  getCategoryDisplayName,
+  mapApiCategoryToSite,
+} from "@/data/businesses";
 import { mergeSiteContent } from "@/data/siteContent";
 import { fetchCategories, fetchSiteContent } from "@/services/api";
 
 export function PostBusinessPage() {
-  const [content, setContent] = useState(() => mergeSiteContent(null).postBusinessContent);
+  const [siteContent, setSiteContent] = useState(() => mergeSiteContent(null));
   const [categories, setCategories] = useState<Array<{ id: number; name: string }>>([]);
+  const content = siteContent.postBusinessContent;
+  const cityOptions = siteContent.homeContent.cityOptions;
 
   useEffect(() => {
     let active = true;
@@ -22,15 +28,14 @@ export function PostBusinessPage() {
           return;
         }
 
-        setContent(mergeSiteContent(siteContentResponse.data).postBusinessContent);
-        setCategories(
-          sortByPreferredCategoryOrder(categoriesResponse.data, (category) => category.name).map(
-            (category) => ({ id: category.id, name: category.name }),
-          ),
+        setSiteContent(mergeSiteContent(siteContentResponse.data));
+        const browsableCategories = getBrowsableCategories(
+          categoriesResponse.data.map((category, index) => mapApiCategoryToSite(category, index)),
         );
+        setCategories(browsableCategories.map((category) => ({ id: category.id, name: category.name })));
       } catch (_error) {
         if (active) {
-          setContent(mergeSiteContent(null).postBusinessContent);
+          setSiteContent(mergeSiteContent(null));
           setCategories([]);
         }
       }
@@ -83,7 +88,7 @@ export function PostBusinessPage() {
                 defaultValue="Parbhani"
                 className="w-full rounded-xl bg-secondary px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent"
               >
-                {cities.map((c) => (
+                {cityOptions.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

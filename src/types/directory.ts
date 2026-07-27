@@ -8,6 +8,7 @@ export interface Category {
   description: string | null;
   featured: boolean;
   status: StatusType;
+  yashaswini?: boolean | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -22,7 +23,7 @@ export interface Subcategory {
   status: StatusType;
   createdAt: string;
   updatedAt: string;
-  category?: Pick<Category, "id" | "name" | "slug" | "status">;
+  category?: Pick<Category, "id" | "name" | "slug" | "status" | "yashaswini">;
 }
 
 export interface BusinessGallery {
@@ -67,7 +68,7 @@ export interface Business {
   seoDescription: string | null;
   createdAt: string;
   updatedAt: string;
-  category?: Pick<Category, "id" | "name" | "slug" | "status">;
+  category?: Pick<Category, "id" | "name" | "slug" | "status" | "yashaswini">;
   subcategory?: Pick<Subcategory, "id" | "name" | "slug" | "status" | "categoryId">;
   gallery?: BusinessGallery[];
 }
@@ -152,6 +153,7 @@ export interface SiteActionLink {
 }
 
 export interface HomeContentSettings {
+  cityOptions: string[];
   trendingSearches: string[];
   stats: SiteMetric[];
   features: SiteFeatureItem[];

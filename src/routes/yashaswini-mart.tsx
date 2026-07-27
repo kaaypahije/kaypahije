@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { BusinessCard } from "@/components/site/BusinessCard";
 import {
+  allYashaswiniMartCategoryNames,
   extractPriceValue,
   isYashaswiniMartCategoryName,
   mapApiBusinessToSite,
-  mergeWithLegacyYashaswiniBusinesses,
   type Business,
 } from "@/data/businesses";
-import { fetchBusinesses } from "@/services/api";
+import { fetchBusinesses, fetchCategories } from "@/services/api";
 
 const ALL_CATEGORIES = "all";
+const yashaswiniCategoryOrder = new Map(
+  allYashaswiniMartCategoryNames.map((name, index) => [normalizeCategoryKey(name), index]),
+);
 
 function normalizeCategoryKey(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -17,6 +20,9 @@ function normalizeCategoryKey(value: string) {
 
 export function YashaswiniMartPage() {
   const [cards, setCards] = useState<Business[]>([]);
+  const [availableCategories, setAvailableCategories] = useState<Array<{ key: string; label: string }>>(
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState(ALL_CATEGORIES);
   const [search, setSearch] = useState("");
@@ -28,18 +34,35 @@ export function YashaswiniMartPage() {
     async function load() {
       try {
         setLoading(true);
-        const response = await fetchBusinesses({ page: 1, limit: 300, status: "active" });
+        const [businessResponse, categoryResponse] = await Promise.all([
+          fetchBusinesses({ page: 1, limit: 300, status: "active", yashaswini: true }),
+          fetchCategories({ page: 1, limit: 300, status: "active", yashaswini: true }),
+        ]);
         if (!active) {
           return;
         }
 
-        const apiCards = response.data
+        const apiCards = businessResponse.data
           .map(mapApiBusinessToSite)
-          .filter((item) => isYashaswiniMartCategoryName(item.category));
-        setCards(mergeWithLegacyYashaswiniBusinesses(apiCards));
+          .filter((item) => item.isYashaswiniMart);
+        const apiCategories = categoryResponse.data
+          .filter((item) => isYashaswiniMartCategoryName(item))
+          .map((item) => ({
+            key: normalizeCategoryKey(item.name),
+            label: item.name,
+          }))
+          .sort((left, right) => {
+            const leftOrder = yashaswiniCategoryOrder.get(left.key) ?? Number.MAX_SAFE_INTEGER;
+            const rightOrder = yashaswiniCategoryOrder.get(right.key) ?? Number.MAX_SAFE_INTEGER;
+            return leftOrder - rightOrder || left.label.localeCompare(right.label);
+          });
+
+        setCards(apiCards);
+        setAvailableCategories(apiCategories);
       } catch (_error) {
         if (active) {
-          setCards(mergeWithLegacyYashaswiniBusinesses([]));
+          setCards([]);
+          setAvailableCategories([]);
         }
       } finally {
         if (active) {
@@ -81,21 +104,6 @@ export function YashaswiniMartPage() {
     });
   }, [cards, search]);
 
-  const availableCategories = useMemo(() => {
-    const labelsByKey = new Map<string, string>();
-
-    for (const business of baseFilteredCards) {
-      const key = normalizeCategoryKey(business.category);
-      if (!labelsByKey.has(key)) {
-        labelsByKey.set(key, business.category);
-      }
-    }
-
-    return Array.from(labelsByKey.entries())
-      .map(([key, label]) => ({ key, label }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [baseFilteredCards]);
-
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
 
@@ -106,6 +114,15 @@ export function YashaswiniMartPage() {
 
     return counts;
   }, [baseFilteredCards]);
+
+  useEffect(() => {
+    if (
+      activeCategory !== ALL_CATEGORIES &&
+      !availableCategories.some((category) => category.key === activeCategory)
+    ) {
+      setActiveCategory(ALL_CATEGORIES);
+    }
+  }, [activeCategory, availableCategories]);
 
   const visibleCards = useMemo(() => {
     const scopedCards =

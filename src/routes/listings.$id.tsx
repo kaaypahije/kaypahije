@@ -1,9 +1,10 @@
 import { Link, useParams } from "react-router-dom";
 import {
-  Star,
   MapPin,
   Phone,
   MessageCircle,
+  Mail,
+  Globe2,
   BadgeCheck,
   Clock,
   Share2,
@@ -28,6 +29,23 @@ function resolveImage(path?: string | null) {
     return path;
   }
   return `${API_BASE}${path}`;
+}
+
+function normalizeWebsiteUrl(value?: string | null) {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) {
+    return "";
+  }
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+
+  return `https://${trimmed}`;
+}
+
+function normalizeDigits(value?: string | null) {
+  return String(value || "").replace(/\D/g, "");
 }
 
 function primaryImage(business: ApiBusiness) {
@@ -80,18 +98,28 @@ export function ListingDetailPage() {
         const selected = response.data;
         setBusiness(selected);
 
+        const isYashaswiniListing = Boolean(selected.category?.yashaswini);
         const relatedResponse = await fetchBusinesses({
           page: 1,
           limit: 12,
           categoryId: selected.categoryId,
           status: "active",
+          yashaswini: isYashaswiniListing,
         });
 
         if (!active) {
           return;
         }
 
-        setRelated(relatedResponse.data.filter((item) => item.id !== selected.id).slice(0, 3));
+        setRelated(
+          relatedResponse.data
+            .filter(
+              (item) =>
+                item.id !== selected.id &&
+                Boolean(item.category?.yashaswini) === isYashaswiniListing,
+            )
+            .slice(0, 3),
+        );
       } catch (_error) {
         if (active) {
           setBusiness(null);
@@ -115,6 +143,75 @@ export function ListingDetailPage() {
     () => (business ? mapApiBusinessToSite(business) : null),
     [business],
   );
+  const galleryImages = useMemo(
+    () =>
+      (business?.gallery || [])
+        .map((image) => resolveImage(image.image))
+        .filter((image) => Boolean(image)),
+    [business],
+  );
+  const websiteHref = useMemo(() => normalizeWebsiteUrl(business?.website), [business?.website]);
+  const whatsappDigits = useMemo(
+    () => normalizeDigits(business?.whatsapp || business?.mobile),
+    [business?.mobile, business?.whatsapp],
+  );
+  const contactLinks = useMemo(
+    () =>
+      [
+        business?.mobile
+          ? {
+              label: "Phone",
+              value: business.mobile,
+              href: `tel:${business.mobile}`,
+              icon: Phone,
+            }
+          : null,
+        whatsappDigits
+          ? {
+              label: "WhatsApp",
+              value: business?.whatsapp || business?.mobile || "",
+              href: `https://wa.me/${whatsappDigits}`,
+              icon: MessageCircle,
+            }
+          : null,
+        business?.email
+          ? {
+              label: "Email",
+              value: business.email,
+              href: `mailto:${business.email}`,
+              icon: Mail,
+            }
+          : null,
+        websiteHref
+          ? {
+              label: "Website",
+              value: business?.website || websiteHref,
+              href: websiteHref,
+              icon: Globe2,
+            }
+          : null,
+        business?.mapLink
+          ? {
+              label: "Map Link",
+              value: "Open on Google Maps",
+              href: business.mapLink,
+              icon: MapPin,
+            }
+          : null,
+      ].filter(Boolean) as Array<{
+        label: string;
+        value: string;
+        href: string;
+        icon: typeof Phone;
+      }>,
+    [business?.email, business?.mapLink, business?.mobile, business?.website, business?.whatsapp, websiteHref, whatsappDigits],
+  );
+  const fullAddress =
+    business?.address?.trim() ||
+    [business?.area, business?.city, business?.state, business?.pincode]
+      .filter(Boolean)
+      .join(", ");
+  const aboutText = business?.description?.trim() || business?.seoDescription?.trim() || "";
 
   if (loading) {
     return (
@@ -185,13 +282,9 @@ export function ListingDetailPage() {
               </p>
               <h1 className="mt-2 text-3xl md:text-4xl font-extrabold">{business.businessName}</h1>
               <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 px-3 py-1 font-semibold">
-                  <Star className="h-4 w-4 fill-amber-500 text-amber-500" /> 4.5
-                  <span className="text-muted-foreground font-normal">(Directory rating)</span>
-                </span>
                 <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <MapPin className="h-4 w-4 text-accent" />
-                  {[business.area, business.city, business.state].filter(Boolean).join(", ")}
+                  {fullAddress}
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
                   <Clock className="h-4 w-4" />
@@ -219,11 +312,66 @@ export function ListingDetailPage() {
 
             <div className="mt-8 rounded-3xl bg-card border border-border p-6">
               <h2 className="text-xl font-bold">About</h2>
-              <p className="mt-3 text-muted-foreground leading-relaxed">
-                {business.description ||
-                  "This business profile is managed via admin panel and updated dynamically."}
-              </p>
+              {aboutText ? (
+                <p className="mt-3 text-muted-foreground leading-relaxed">{aboutText}</p>
+              ) : (
+                <p className="mt-3 text-muted-foreground leading-relaxed">
+                  About information has not been added yet.
+                </p>
+              )}
             </div>
+
+            {contactLinks.length > 0 ? (
+              <div className="mt-6 rounded-3xl bg-card border border-border p-6">
+                <h2 className="text-xl font-bold">Contact Details</h2>
+                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                  {contactLinks.map((item) => (
+                    <a
+                      key={item.label}
+                      href={item.href}
+                      target={item.label === "Phone" || item.label === "Email" ? undefined : "_blank"}
+                      rel={item.label === "Phone" || item.label === "Email" ? undefined : "noreferrer"}
+                      className="flex items-start gap-3 rounded-2xl border border-border bg-secondary/40 px-4 py-3 transition hover:bg-secondary"
+                    >
+                      <span className="mt-0.5 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white text-accent shadow-sm">
+                        <item.icon className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          {item.label}
+                        </span>
+                        <span className="block truncate text-sm font-medium text-foreground">
+                          {item.value}
+                        </span>
+                      </span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {galleryImages.length > 0 ? (
+              <div className="mt-6 rounded-3xl bg-card border border-border p-6">
+                <h2 className="text-xl font-bold">Gallery</h2>
+                <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-3">
+                  {galleryImages.map((image, index) => (
+                    <a
+                      key={`${image}-${index}`}
+                      href={image}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="group overflow-hidden rounded-2xl border border-border bg-secondary aspect-[4/3]"
+                    >
+                      <img
+                        src={image}
+                        alt={`${business.businessName} gallery ${index + 1}`}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             <div className="mt-6 rounded-3xl bg-card border border-border p-6">
               <h2 className="text-xl font-bold">Location</h2>

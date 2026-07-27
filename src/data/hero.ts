@@ -1,5 +1,6 @@
-import heroSecondaryBanner from "@/assets/banner-slide-2.jpg";
+import heroHomeBanner from "@/assets/home-hero-banner.jpg";
 import type { HeroSettings } from "@/types/directory";
+import { buildApiUrl } from "@/services/http";
 
 export interface HeroSlide {
   id: "primary" | "secondary";
@@ -44,7 +45,7 @@ export const defaultHeroSlides: HeroSlide[] = [
     points: ["Fast Search", "Rated Businesses", "Instant Contact", "Easy Compare"],
     rightLabel: "Search Smarter",
     rightValue: "500+ Cities",
-    heroImage: heroSecondaryBanner,
+    heroImage: heroHomeBanner,
   },
 ];
 
@@ -52,11 +53,11 @@ export const defaultHeroInfoCard: HeroInfoCard = {
   eyebrow: "Built For Parbhani",
   title: "10+ Everyday Categories",
   description:
-    "From hospitals and restaurants to AC repair, education, beauty, and Yashaswini Mart, Kay Pahije helps people find useful local services faster.",
+    "From hospitals and restaurants to AC repair, education, and Yashaswini Mart, Kay Pahije helps people find useful local services faster.",
   highlights: [
     "Hospitals, clinics and emergency care",
     "Restaurants, hotels and family stays",
-    "Home services, coaching and daily needs",
+    "Coaching and daily needs",
   ],
 };
 
@@ -78,6 +79,29 @@ export function listToTextareaValue(items: string[]) {
   return items.join("\n");
 }
 
+function resolveHeroImagePath(path: string | null | undefined) {
+  if (!path) {
+    return "";
+  }
+
+  if (
+    path.startsWith("http://") ||
+    path.startsWith("https://") ||
+    path.startsWith("data:") ||
+    path.startsWith("blob:")
+  ) {
+    return path;
+  }
+
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+
+  if (normalizedPath.startsWith("/uploads/")) {
+    return import.meta.env.DEV ? normalizedPath : buildApiUrl(normalizedPath);
+  }
+
+  return normalizedPath;
+}
+
 export function mergeHeroSettings(settings: HeroSettings | null | undefined) {
   const [primaryDefault, secondaryDefault] = defaultHeroSlides;
 
@@ -93,7 +117,7 @@ export function mergeHeroSettings(settings: HeroSettings | null | undefined) {
         ),
         description: textOrDefault(settings?.heroPrimaryDescription, primaryDefault.description),
         points: listTextToArray(settings?.heroPrimaryPoints, primaryDefault.points),
-        heroImage: settings?.heroBannerPrimary || primaryDefault.heroImage,
+        heroImage: resolveHeroImagePath(settings?.heroBannerPrimary) || primaryDefault.heroImage,
       },
       {
         ...secondaryDefault,
@@ -108,7 +132,7 @@ export function mergeHeroSettings(settings: HeroSettings | null | undefined) {
           secondaryDefault.description,
         ),
         points: listTextToArray(settings?.heroSecondaryPoints, secondaryDefault.points),
-        heroImage: settings?.heroBannerSecondary || secondaryDefault.heroImage,
+        heroImage: resolveHeroImagePath(settings?.heroBannerSecondary) || secondaryDefault.heroImage,
       },
     ],
     infoCard: {

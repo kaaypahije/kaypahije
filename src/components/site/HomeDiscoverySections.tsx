@@ -1,36 +1,17 @@
 import { Link, useNavigate } from "react-router-dom";
-import {
-  ArrowRight,
-  BadgeCheck,
-  Heart,
-  ImageIcon,
-  Quote,
-  Shield,
-  Star,
-  X,
-  Zap,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowRight, BadgeCheck, Heart, Quote, Shield, Star, Zap } from "lucide-react";
+import { useEffect, useState } from "react";
 import { BusinessCard } from "@/components/site/BusinessCard";
+import { CategorySubcategoryDialog } from "@/components/site/CategorySubcategoryDialog";
 import { CategoryGrid } from "@/components/site/CategoryGrid";
 import { DeferredSection } from "@/components/site/DeferredSection";
 import {
-  getLegacySubcategoriesForCategory,
-  isYashaswiniMartCategoryName,
-  legacyBusinesses,
   mapApiBusinessToSite,
-  mapApiSubcategoryToSite,
-  mergeSubcategoriesWithLegacyFallback,
-  mergeWithLegacyYashaswiniBusinesses,
   type Business,
   type SiteCategory,
   type SiteSubcategory,
 } from "@/data/businesses";
-import {
-  fetchBusinesses,
-  fetchFeaturedBusinesses,
-  fetchSubcategoriesByCategory,
-} from "@/services/api";
+import { fetchBusinesses } from "@/services/api";
 
 const features = [
   {
@@ -78,14 +59,11 @@ const testimonials = [
 
 export function HomeDiscoverySections() {
   const navigate = useNavigate();
-  const [selectedCategory, setSelectedCategory] = useState<SiteCategory | null>(null);
-  const [subcategories, setSubcategories] = useState<SiteSubcategory[]>([]);
-  const [loadingSubcategories, setLoadingSubcategories] = useState(false);
   const [featuredCards, setFeaturedCards] = useState<Business[]>([]);
-  const [popularCards, setPopularCards] = useState<Business[]>([]);
+  const [trendingCards, setTrendingCards] = useState<Business[]>([]);
   const [yashaswiniCards, setYashaswiniCards] = useState<Business[]>([]);
   const [listingsLoading, setListingsLoading] = useState(true);
-  const subcategoryRequestRef = useRef(0);
+  const [selectedCategory, setSelectedCategory] = useState<SiteCategory | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -93,49 +71,59 @@ export function HomeDiscoverySections() {
     async function loadListings() {
       try {
         setListingsLoading(true);
-        const [featuredResponse, recentResponse] = await Promise.all([
-          fetchFeaturedBusinesses(8),
-          fetchBusinesses({ page: 1, limit: 48, status: "active" }),
+        const [featuredResponse, yashaswiniResponse, trendingResponse] = await Promise.allSettled([
+          fetchBusinesses({
+            page: 1,
+            limit: 48,
+            status: "active",
+            featured: "true",
+            yashaswini: false,
+          }),
+          fetchBusinesses({
+            page: 1,
+            limit: 48,
+            status: "active",
+            featured: "true",
+            yashaswini: true,
+          }),
+          fetchBusinesses({
+            page: 1,
+            limit: 48,
+            status: "active",
+            trending: "true",
+            yashaswini: false,
+          }),
         ]);
 
         if (!active) {
           return;
         }
 
-        const apiFeatured = featuredResponse.data.map(mapApiBusinessToSite);
-        const apiPopular = recentResponse.data.map(mapApiBusinessToSite);
+        const apiFeatured =
+          featuredResponse.status === "fulfilled"
+            ? featuredResponse.value.data.map(mapApiBusinessToSite)
+            : [];
+        const apiYashaswini =
+          yashaswiniResponse.status === "fulfilled"
+            ? yashaswiniResponse.value.data.map(mapApiBusinessToSite)
+            : [];
+        const apiTrending =
+          trendingResponse.status === "fulfilled"
+            ? trendingResponse.value.data.map(mapApiBusinessToSite)
+            : [];
 
-        const featuredMerged = [...apiFeatured];
-        const featuredExisting = new Set(apiFeatured.map((item) => item.slug));
-        for (const item of legacyBusinesses.filter((entry) => entry.featured)) {
-          if (!featuredExisting.has(item.slug)) {
-            featuredMerged.push(item);
-            featuredExisting.add(item.slug);
-          }
-        }
-
-        const popularMerged = [...apiPopular];
-        const popularExisting = new Set(apiPopular.map((item) => item.slug));
-        for (const item of legacyBusinesses) {
-          if (!popularExisting.has(item.slug)) {
-            popularMerged.push(item);
-            popularExisting.add(item.slug);
-          }
-        }
-
-        setFeaturedCards(featuredMerged.slice(0, 8));
-        setPopularCards(popularMerged.slice(0, 8));
-
-        const martCandidates = popularMerged.filter((item) =>
-          isYashaswiniMartCategoryName(item.category),
+        setFeaturedCards(apiFeatured.filter((item) => !item.isYashaswiniMart).slice(0, 8));
+        setTrendingCards(apiTrending.filter((item) => !item.isYashaswiniMart).slice(0, 8));
+        setYashaswiniCards(
+          apiYashaswini
+            .filter((item) => item.isYashaswiniMart && item.featured)
+            .slice(0, 8),
         );
-        const martMerged = mergeWithLegacyYashaswiniBusinesses(martCandidates);
-        setYashaswiniCards(martMerged.slice(0, 8));
       } catch (_error) {
         if (active) {
-          setFeaturedCards(legacyBusinesses.filter((item) => item.featured).slice(0, 8));
-          setPopularCards(legacyBusinesses.slice(0, 8));
-          setYashaswiniCards(mergeWithLegacyYashaswiniBusinesses([]).slice(0, 8));
+          setFeaturedCards([]);
+          setTrendingCards([]);
+          setYashaswiniCards([]);
         }
       } finally {
         if (active) {
@@ -151,52 +139,8 @@ export function HomeDiscoverySections() {
     };
   }, []);
 
-  useEffect(() => {
-    const onEsc = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setSelectedCategory(null);
-        setSubcategories([]);
-      }
-    };
-
-    window.addEventListener("keydown", onEsc);
-    return () => window.removeEventListener("keydown", onEsc);
-  }, []);
-
-  const closeCategoryModal = () => {
-    subcategoryRequestRef.current += 1;
-    setSelectedCategory(null);
-    setSubcategories([]);
-    setLoadingSubcategories(false);
-  };
-
-  const handleCategoryClick = async (category: SiteCategory) => {
-    const requestId = ++subcategoryRequestRef.current;
+  const handleCategoryClick = (category: SiteCategory) => {
     setSelectedCategory(category);
-    const fallbackSubcategories = getLegacySubcategoriesForCategory(category);
-    setSubcategories(fallbackSubcategories);
-    setLoadingSubcategories(fallbackSubcategories.length === 0);
-
-    try {
-      const response = await fetchSubcategoriesByCategory(category.id);
-      if (requestId !== subcategoryRequestRef.current) {
-        return;
-      }
-      const mapped = response.data.map(mapApiSubcategoryToSite);
-      setSubcategories(mergeSubcategoriesWithLegacyFallback(category, mapped));
-    } catch (_error) {
-      if (requestId !== subcategoryRequestRef.current) {
-        return;
-      }
-      if (fallbackSubcategories.length === 0) {
-        closeCategoryModal();
-        navigate(`/listings?category=${encodeURIComponent(category.slug)}`);
-      }
-    } finally {
-      if (requestId === subcategoryRequestRef.current) {
-        setLoadingSubcategories(false);
-      }
-    }
   };
 
   const handleSubcategoryClick = (subcategory: SiteSubcategory) => {
@@ -204,28 +148,32 @@ export function HomeDiscoverySections() {
       return;
     }
 
-    closeCategoryModal();
-    const subcategoryIdQuery = subcategory.id > 0 ? `&subcategoryId=${subcategory.id}` : "";
-    navigate(
-      `/listings?category=${encodeURIComponent(selectedCategory.slug)}&subcategory=${encodeURIComponent(subcategory.slug)}${subcategoryIdQuery}`,
-    );
+    const params = new URLSearchParams({
+      category: selectedCategory.slug,
+      subcategory: subcategory.slug,
+    });
+
+    navigate(`/listings?${params.toString()}`);
+    setSelectedCategory(null);
   };
 
   return (
     <>
+      <CategorySubcategoryDialog
+        category={selectedCategory}
+        open={Boolean(selectedCategory)}
+        onClose={() => setSelectedCategory(null)}
+        onChooseSubcategory={handleSubcategoryClick}
+      />
+
       <section className="mx-auto max-w-7xl px-4 md:px-6 pt-16 md:pt-24 pb-8 md:pb-10">
         <SectionHeader
           eyebrow="Explore"
           title="Browse by Category"
-          subtitle="Pick a category to open its subcategories, then browse the matching business cards."
+          subtitle="Pick a category and browse the matching business cards."
         />
         <div className="mt-10">
-          <CategoryGrid
-            limit={10}
-            mode="home"
-            onCategoryClick={handleCategoryClick}
-            activeCategory={selectedCategory?.slug || ""}
-          />
+          <CategoryGrid limit={8} mode="home" onCategoryClick={handleCategoryClick} />
         </div>
         <div className="mt-8 flex justify-center">
           <Link
@@ -236,78 +184,6 @@ export function HomeDiscoverySections() {
           </Link>
         </div>
       </section>
-
-      {selectedCategory && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center bg-black/50 backdrop-blur-sm p-4 md:p-6"
-          onClick={closeCategoryModal}
-        >
-          <div
-            className="w-full max-w-6xl max-h-[90vh] overflow-y-auto rounded-3xl border border-border bg-background p-5 md:p-8 shadow-2xl animate-fade-up"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-2xl md:text-3xl font-extrabold">
-                  {selectedCategory.name} Sub Categories
-                </h2>
-                <p className="mt-1 text-sm md:text-base text-muted-foreground">
-                  Choose a suitable sub category under {selectedCategory.name}.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={closeCategoryModal}
-                aria-label={`Close ${selectedCategory.name} sub categories`}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border hover:bg-secondary transition-colors"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {loadingSubcategories ? (
-              <div className="mt-6 rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-                Loading subcategories...
-              </div>
-            ) : subcategories.length === 0 ? (
-              <div className="mt-6 rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-                No subcategories available for this category.
-              </div>
-            ) : (
-              <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-                {subcategories.map((sub, index) => (
-                  <button
-                    key={sub.id}
-                    type="button"
-                    onClick={() => handleSubcategoryClick(sub)}
-                    className="rounded-2xl bg-card border border-border p-5 animate-fade-up text-center hover:bg-secondary transition-colors"
-                    style={{ animationDelay: `${index * 20}ms` }}
-                  >
-                    <div className="relative mx-auto h-16 w-16 rounded-2xl bg-gradient-to-br from-rose-100 to-orange-100 grid place-items-center overflow-hidden">
-                      <ImageIcon className="h-7 w-7 text-rose-500" />
-                      {sub.image ? (
-                        <img
-                          src={sub.image}
-                          alt={`${sub.name} icon`}
-                          loading="lazy"
-                          decoding="async"
-                          className="absolute h-12 w-12 object-contain"
-                          onError={(event) => {
-                            event.currentTarget.style.display = "none";
-                          }}
-                        />
-                      ) : null}
-                    </div>
-                    <p className="mt-3 text-sm md:text-base font-semibold leading-snug">
-                      {sub.name}
-                    </p>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       <DeferredSection
         className="mx-auto max-w-7xl px-4 md:px-6 pt-4 md:pt-6 pb-12 md:pb-16"
@@ -392,11 +268,11 @@ export function HomeDiscoverySections() {
               <div className="col-span-full rounded-2xl border border-border bg-card p-8 text-center text-muted-foreground">
                 Loading trending listings...
               </div>
-            ) : popularCards.length > 0 ? (
-              popularCards.map((b, i) => <BusinessCard key={b.id} b={b} index={i} />)
+            ) : trendingCards.length > 0 ? (
+              trendingCards.map((b, i) => <BusinessCard key={b.id} b={b} index={i} />)
             ) : (
               <div className="col-span-full rounded-2xl border border-border bg-card p-8 text-center text-muted-foreground">
-                No listings found right now.
+                No trending listings available yet.
               </div>
             )}
           </div>

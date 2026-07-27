@@ -17,7 +17,7 @@ export type Business = {
   subcategoryId?: number;
   city: string;
   address: string;
-  rating: number;
+  rating?: number;
   reviews: number;
   phone: string;
   whatsapp: string;
@@ -30,6 +30,7 @@ export type Business = {
   verified?: boolean;
   featured?: boolean;
   trending?: boolean;
+  isYashaswiniMart?: boolean;
 };
 
 export type SiteCategory = {
@@ -40,6 +41,7 @@ export type SiteCategory = {
   color: string;
   image?: string | null;
   displayName?: string;
+  yashaswini?: boolean | null;
 };
 
 export type SiteSubcategory = {
@@ -88,6 +90,30 @@ export const cities = ["Parbhani"];
 
 function normalizeCategoryLabel(value: string) {
   return value.trim().toLowerCase();
+}
+
+type YashaswiniCategoryLike =
+  | string
+  | {
+      name?: string | null;
+      slug?: string | null;
+      yashaswini?: boolean | null;
+    }
+  | null
+  | undefined;
+
+const hiddenFrontendCategoryNames = new Set(["beauty salon", "beauty parlour", "home services"]);
+
+export function isHiddenFrontendCategoryName(value: string | null | undefined) {
+  return hiddenFrontendCategoryNames.has(normalizeCategoryLabel(value || ""));
+}
+
+export function filterVisibleCategories<T extends { name: string }>(items: T[] = []) {
+  return items.filter((item) => !isHiddenFrontendCategoryName(item.name));
+}
+
+export function filterVisibleBusinesses<T extends { category: string }>(items: T[] = []) {
+  return items.filter((item) => !isHiddenFrontendCategoryName(item.category));
 }
 
 export const preferredCategoryOrder = [
@@ -227,56 +253,9 @@ export const legacyCategories: SiteCategory[] = [
   },
 ];
 
-export const categories = sortByPreferredCategoryOrder(
-  legacyCategories,
-  (category) => category.name,
+export const categories = filterVisibleCategories(
+  sortByPreferredCategoryOrder(legacyCategories, (category) => category.name),
 ).map((category) => ({ name: category.displayName || category.name }));
-
-const legacySubcategoryTemplates: Record<string, string[]> = {
-  restaurants: ["Fine Dining", "Fast Food", "Veg Restaurant", "Non Veg Restaurant", "Cafe"],
-  hotels: ["Luxury Hotels", "Budget Hotels", "Resorts", "Business Hotels", "Family Hotels"],
-  hospitals: ["General", "Cardiology", "Child Care", "Dental", "Emergency"],
-  education: ["Schools", "Colleges", "Coaching", "Online Learning", "Vocational"],
-  electronics: ["Mobiles", "Laptops", "Accessories", "Home Appliances", "Repairs"],
-  fashion: ["Men's Wear", "Women's Wear", "Kids Wear", "Footwear", "Accessories"],
-  automobiles: ["Cars", "Bikes", "Service Centers", "Spare Parts", "Accessories"],
-  "packers-movers": [
-    "Local Moving",
-    "Domestic Moving",
-    "Office Shifting",
-    "Storage",
-    "Packing Services",
-  ],
-  "beauty-salon": ["Hair Salon", "Spa", "Skin Care", "Bridal Makeup", "Grooming"],
-  "home-services": ["AC Repair", "Plumbing", "Electrical", "Cleaning", "Painting"],
-  "gym-fitness": ["Gym", "Yoga", "CrossFit", "Personal Training", "Cardio"],
-  "interior-designers": [
-    "Residential",
-    "Commercial",
-    "Modular Kitchens",
-    "Space Planning",
-    "Renovation",
-  ],
-  "event-management": [
-    "Weddings",
-    "Corporate Events",
-    "Birthday Parties",
-    "Decoration",
-    "Catering",
-  ],
-  "digital-marketing": ["SEO", "Social Media", "Ads", "Branding", "Content"],
-  "travel-tourism": ["Tours", "Hotels", "Transport", "Flight Booking", "Visa"],
-  "vivah-services": ["Pandit", "Marriage Hall", "Photographer", "Catering", "Decor"],
-  "construction-services": ["Contractors", "Materials", "Architecture", "Renovation", "Civil Work"],
-};
-
-function slugifyLabel(value: string) {
-  return value
-    .toLowerCase()
-    .replace(/&/g, "and")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
 
 function normalizeDirectoryLabel(value: string | null | undefined) {
   return String(value || "")
@@ -284,70 +263,19 @@ function normalizeDirectoryLabel(value: string | null | undefined) {
     .toLowerCase();
 }
 
-export function getLegacySubcategoriesForCategory(
-  category: SiteCategory | string,
-): SiteSubcategory[] {
-  const slug = (typeof category === "string" ? category : category.slug).toLowerCase();
-  const categoryId = typeof category === "string" ? 0 : category.id;
-  const labels = legacySubcategoryTemplates[slug] || [];
+export function normalizePlaceName(value: string | null | undefined) {
+  const normalized = String(value || "")
+    .trim()
+    .replace(/\s+/g, " ");
 
-  return labels.map((name, index) => ({
-    id: -(categoryId * 100 + index + 1),
-    categoryId,
-    name,
-    slug: slugifyLabel(name),
-    image: null,
-    description: `Explore ${name.toLowerCase()} services`,
-  }));
-}
-
-export function mergeSubcategoriesWithLegacyFallback(
-  category: SiteCategory | string,
-  apiSubcategories: SiteSubcategory[] = [],
-) {
-  const fallbackSubcategories = getLegacySubcategoriesForCategory(category);
-  const ordered: SiteSubcategory[] = [];
-  const usedNames = new Set<string>();
-  const fallbackNames = new Set(
-    fallbackSubcategories.map((subcategory) => normalizeDirectoryLabel(subcategory.name)),
-  );
-
-  for (const fallbackSubcategory of fallbackSubcategories) {
-    const matchedApiSubcategory =
-      apiSubcategories.find(
-        (subcategory) =>
-          normalizeDirectoryLabel(subcategory.name) ===
-          normalizeDirectoryLabel(fallbackSubcategory.name),
-      ) ||
-      apiSubcategories.find(
-        (subcategory) =>
-          normalizeDirectoryLabel(subcategory.slug) ===
-          normalizeDirectoryLabel(fallbackSubcategory.slug),
-      );
-
-    const finalSubcategory = matchedApiSubcategory || fallbackSubcategory;
-    const nameKey = normalizeDirectoryLabel(finalSubcategory.name);
-
-    if (usedNames.has(nameKey)) {
-      continue;
-    }
-
-    ordered.push(finalSubcategory);
-    usedNames.add(nameKey);
+  if (!normalized) {
+    return "";
   }
 
-  for (const apiSubcategory of apiSubcategories) {
-    const nameKey = normalizeDirectoryLabel(apiSubcategory.name);
-
-    if (usedNames.has(nameKey) || fallbackNames.has(nameKey)) {
-      continue;
-    }
-
-    ordered.push(apiSubcategory);
-    usedNames.add(nameKey);
-  }
-
-  return ordered;
+  return normalized
+    .split(" ")
+    .map((word) => (word ? `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()}` : word))
+    .join(" ");
 }
 
 export const legacyBusinesses: Business[] = [
@@ -763,10 +691,25 @@ const yashaswiniMartCategoryKeySet = new Set([
   ...yashaswiniMartCategoryAliases.map((name) => normalizeCategoryKey(name)),
 ]);
 
-export function isYashaswiniMartCategoryName(categoryName: string | null | undefined) {
+export function isYashaswiniMartCategoryName(category: YashaswiniCategoryLike) {
+  if (!category) {
+    return false;
+  }
+
+  if (
+    typeof category !== "string" &&
+    category.yashaswini !== null &&
+    category.yashaswini !== undefined
+  ) {
+    return Boolean(category.yashaswini);
+  }
+
+  const categoryName =
+    typeof category === "string" ? category : category.name || category.slug || "";
   if (!categoryName) {
     return false;
   }
+
   const normalized = normalizeCategoryKey(categoryName.trim());
   return yashaswiniMartCategoryKeySet.has(normalized);
 }
@@ -777,7 +720,7 @@ export function mergeWithLegacyYashaswiniBusinesses(apiBusinesses: Business[] = 
 
   for (const business of yashaswiniMartCards) {
     if (!existing.has(business.slug)) {
-      merged.push(business);
+      merged.push({ ...business, isYashaswiniMart: true });
       existing.add(business.slug);
     }
   }
@@ -1051,6 +994,7 @@ export function mapApiCategoryToSite(category: ApiCategory, index = 0): SiteCate
     color: colors[index % colors.length],
     image: resolveAssetPath(category.image) || null,
     displayName: getCategoryDisplayName(category.name),
+    yashaswini: category.yashaswini ?? null,
   };
 }
 
@@ -1068,10 +1012,16 @@ export function mapApiSubcategoryToSite(subcategory: ApiSubcategory): SiteSubcat
 export function mergeWithLegacyCategories(apiCategories: SiteCategory[] = []) {
   const merged: SiteCategory[] = [];
   const existing = new Set<string>();
+  const visibleLegacyCategories = filterVisibleCategories(
+    sortByPreferredCategoryOrder(legacyCategories, (item) => item.name),
+  );
+  const visibleApiCategories = filterVisibleCategories(apiCategories).filter(
+    (category) => !isYashaswiniMartCategoryName(category),
+  );
 
-  for (const category of sortByPreferredCategoryOrder(legacyCategories, (item) => item.name)) {
+  for (const category of visibleLegacyCategories) {
     const key = normalizeDirectoryLabel(category.name);
-    const apiCategory = apiCategories.find(
+    const apiCategory = visibleApiCategories.find(
       (item) =>
         normalizeDirectoryLabel(item.slug) === normalizeDirectoryLabel(category.slug) ||
         normalizeDirectoryLabel(item.name) === key,
@@ -1081,7 +1031,7 @@ export function mergeWithLegacyCategories(apiCategories: SiteCategory[] = []) {
     existing.add(key);
   }
 
-  for (const category of apiCategories) {
+  for (const category of visibleApiCategories) {
     const key = normalizeDirectoryLabel(category.name);
     if (existing.has(key)) {
       continue;
@@ -1097,12 +1047,15 @@ export function mergeWithLegacyCategories(apiCategories: SiteCategory[] = []) {
 export function getBrowsableCategories(apiCategories: SiteCategory[] = []) {
   const merged: SiteCategory[] = [];
   const existing = new Set<string>();
-  const filteredApiCategories = apiCategories.filter(
-    (category) => !isYashaswiniMartCategoryName(category.name),
+  const visibleLegacyCategories = filterVisibleCategories(
+    sortByPreferredCategoryOrder(legacyCategories, (item) => item.name),
+  );
+  const filteredApiCategories = filterVisibleCategories(apiCategories).filter(
+    (category) => !isYashaswiniMartCategoryName(category),
   );
 
-  for (const category of sortByPreferredCategoryOrder(legacyCategories, (item) => item.name)) {
-    if (isYashaswiniMartCategoryName(category.name)) {
+  for (const category of visibleLegacyCategories) {
+    if (isYashaswiniMartCategoryName(category)) {
       continue;
     }
 
@@ -1133,6 +1086,8 @@ export function getBrowsableCategories(apiCategories: SiteCategory[] = []) {
 export function mapApiBusinessToSite(business: ApiBusiness): Business {
   const categoryName = business.category?.name || "Business";
   const subcategoryName = business.subcategory?.name || "";
+  const isYashaswiniMart =
+    business.category?.yashaswini ?? isYashaswiniMartCategoryName(business.category);
   const image =
     resolveAssetPath(business.banner) ||
     resolveAssetPath(business.logo) ||
@@ -1150,16 +1105,17 @@ export function mapApiBusinessToSite(business: ApiBusiness): Business {
     subcategory: subcategoryName || undefined,
     subcategorySlug: business.subcategory?.slug || undefined,
     subcategoryId: business.subcategory?.id || undefined,
-    city: business.city,
-    address: [business.area, business.city].filter(Boolean).join(", ") || business.address,
-    rating: 4.5,
+    city: normalizePlaceName(business.city),
+    address:
+      (business.address || "").trim() ||
+      [business.area, business.city, business.state, business.pincode].filter(Boolean).join(", "),
     reviews: 0,
     phone: business.mobile,
     whatsapp: business.whatsapp || business.mobile,
     image,
     description: business.description || "",
     tags: (business.services || []).slice(0, 8),
-    price: isYashaswiniMartCategoryName(categoryName)
+    price: isYashaswiniMart
       ? formatBusinessPriceDisplay(business.price, business.priceLabel)
       : undefined,
     productCode: business.productCode || undefined,
@@ -1167,11 +1123,11 @@ export function mapApiBusinessToSite(business: ApiBusiness): Business {
     verified: business.verified,
     featured: business.featured,
     trending: business.trending,
+    isYashaswiniMart,
   };
 }
 
-export const fallbackBusinessImage =
-  imageUrlFromPhotoId("photo-1542838132-92c53300491e");
+export const fallbackBusinessImage = imageUrlFromPhotoId("photo-1542838132-92c53300491e");
 
 export function businessImage(business: Business) {
   if (business.image.startsWith("http://") || business.image.startsWith("https://")) {
